@@ -99,7 +99,7 @@ ANCHOR es una infraestructura local que preserva, relaciona, protege y entrega e
 | FR-507 | Flujo `propose` → `approve` para cambios en L3. | P2 |
 | FR-508 | Aplicación a nivel de sistema operativo (G4) para L3/L4: identidad dedicada, WSL2 o contenedor. | P3 |
 | FR-509 | **Una operación crítica nunca se aprueba en silencio:** si el Guardian no está disponible o falla, la decisión por defecto para L2+ es `deny`. Ambos agentes fallan en abierto en casos documentados ([informe 0002 §3.1](../research/0002-agent-hook-events.md)): en Claude Code se exige `onFailure: "block"` y exit 2 ante errores internos; en Codex no se puede garantizar, y `guard status` lo marca como DEGRADED. | MVP |
-| FR-510 | La política por defecto protege como L2 la configuración de los agentes (`.claude/settings*.json`, `.codex/hooks.json`, `.codex/config.toml`) y las secciones generadas de CLAUDE.md/AGENTS.md. | MVP |
+| FR-510 | La política por defecto protege como L2 la configuración de los agentes (`.claude/settings*.json`, `.codex/hooks.json`, `.codex/config.toml`), las secciones generadas de CLAUDE.md/AGENTS.md y los directorios de skills (`.claude/skills/**`, `.agents/skills/**`, `.anchor/skills/**`), que ambos agentes recargan en caliente. | MVP |
 
 ### 4.7 State Tracker
 
@@ -122,7 +122,8 @@ ANCHOR es una infraestructura local que preserva, relaciona, protege y entrega e
 
 | ID | Requisito | Prio |
 |---|---|---|
-| FR-801 | Skill Manager: instala, elimina, versiona y actualiza skills conformes a Agent Skills en las rutas de cada agente, mediante adaptadores. | P2 |
+| FR-801 | Skill Manager ([informe 0003](../research/0003-agent-skills.md)): origen canónico en `.anchor/skills/<name>/` con `SKILL.md` **estrictamente estándar** (los seis campos) + `anchor-skill.toml` (id, versión SemVer, procedencia, extensiones por agente). Instalación por **copia verificada por hash** en `.claude/skills/` y `.agents/skills/`; las extensiones de cada agente las genera su adaptador. Versión y hash del directorio en `extensions.lock`; `doctor` detecta derivas. | P2 |
+| FR-802a | El instalador de skills detecta comandos inyectados (`` !` ``, ```` ```! ````), `allowed-tools` y `hooks`; las skills de terceros que los contengan quedan deshabilitadas hasta su aprobación explícita. | P2 |
 | FR-802 | Plugin Manager con el manifiesto de §9.2: resolución e instalación delegadas a `uv` en un entorno por plugin; lockfile propio; rollback al lock anterior. | P2 |
 | FR-803 | **La instalación nunca ejecuta código:** solo wheels para terceros, hash verificado y un estado `installed-disabled` hasta un `enable` explícito. | P2 |
 | FR-804 | Los plugins de terceros se ejecutan fuera de proceso, con los permisos declarados y comprobados. | P3 |
@@ -133,7 +134,7 @@ ANCHOR es una infraestructura local que preserva, relaciona, protege y entrega e
 |---|---|---|
 | FR-901 | CLI `anchor` con salida legible y `--json` estable en todos los comandos. | MVP |
 | FR-902 | Servidor MCP (stdio) con herramientas acotadas: `anchor_recover`, `anchor_context`, `anchor_query`, `anchor_propose`, `anchor_guard_check`, `anchor_checkpoint`. | MVP |
-| FR-903 | Adaptador de Claude Code (eventos verificados en el [informe 0002](../research/0002-agent-hook-events.md)): sección generada en CLAUDE.md (punteros, no volcado); `SessionStart` (incluido `source=compact`) para inyectar `recover` en ≤10 000 caracteres; `PreToolUse` para el Guardian con `onFailure: "block"`; `PostToolUse`/`PostToolUseFailure`, `PreCompact`/`PostCompact`, `Stop` y `SessionEnd` solo para añadir eventos; `ConfigChange` para bloquear recargas que eliminen los hooks de ANCHOR. En Windows, forma exec con un `.exe` real. | MVP |
+| FR-903 | Adaptador de Claude Code (eventos verificados en el [informe 0002](../research/0002-agent-hook-events.md)): sección generada en CLAUDE.md (punteros, no volcado); `SessionStart` (incluido `source=compact`) para inyectar `recover` en ≤10 000 caracteres; `PreToolUse` y `PreSkillShellCommand` (comandos inyectados por skills, que `PreToolUse` no cubre) para el Guardian, con `onFailure: "block"`; `PostToolUse`/`PostToolUseFailure`, `PreCompact`/`PostCompact`, `Stop` y `SessionEnd` solo para añadir eventos; `ConfigChange` para bloquear recargas que eliminen los hooks de ANCHOR. En Windows, forma exec con un `.exe` real. | MVP |
 | FR-904 | Adaptador de Codex: sección generada en AGENTS.md, MCP y hooks (`SessionStart`, `PreToolUse`, `PostToolUse`, `Pre/PostCompact`, `Stop`, `SessionEnd`). **Nunca emite `ask`** (Codex lo ignora y ejecuta la herramienta); `require_approval` se traduce a `deny` con un motivo accionable. Inyección en ≤~2 500 tokens. Extrae las rutas de `apply_patch` a partir del texto del parche. Requiere que el proyecto sea de confianza y que el hook esté aprobado (confianza por hash). | P2 |
 | FR-906 | **Latido de hooks:** si una sesión usa las herramientas MCP de ANCHOR sin un `session.started` emitido por un hook, `recover` y `guard status` avisan de que los hooks no están activos. | MVP |
 | FR-907 | Punto de entrada único `anchor hook <agente> <evento>` (stdin JSON → evento normalizado → respuesta en el contrato del agente). Objetivo de latencia de `PreToolUse`: p95 < 150 ms (se medirá). | MVP |
@@ -322,7 +323,7 @@ snapshot_before = ["modify"]
 
 ### 9.1 Tipos
 
-- **Skill:** carpeta conforme a Agent Skills. Si contiene `scripts/`, se trata como código.
+- **Skill:** carpeta conforme a Agent Skills, con un `SKILL.md` limitado a los seis campos estándar (claude.ai y la Skills API rechazan cualquier otro). Si contiene `scripts/` o comandos inyectados, se trata como código. Detalle en el [informe 0003 §4](../research/0003-agent-skills.md).
 - **Plugin:** paquete Python con manifiesto que aporta capacidades (importadores, proveedores de recuperación, adaptadores).
 
 ### 9.2 Manifiesto (`anchor-plugin.toml`, borrador)
@@ -378,6 +379,6 @@ Interfaz gráfica; sincronización en la nube; multiusuario en tiempo real; extr
 ## 13. Verificación pendiente antes de cerrar la Fase 1
 
 1. ~~Lista y payloads de los eventos de hooks de Claude Code y Codex (FR-903, FR-904).~~ ✅ Verificado el 2026-12-22 → [informe 0002](../research/0002-agent-hook-events.md). Quedan abiertos: las versiones mínimas soportadas de cada agente, la gramática de `apply_patch` y pruebas reales de `PreCompact`/`ConfigChange` y de la latencia en Windows.
-2. Campos de la especificación de Agent Skills y rutas de instalación por agente (FR-801).
+2. ~~Campos de la especificación de Agent Skills y rutas de instalación por agente (FR-801).~~ ✅ Verificado el 2026-12-22 → [informe 0003](../research/0003-agent-skills.md). Quedan abiertos: las rutas en Windows, si Claude Code lee `.agents/skills`, la seguridad de los scripts en Codex (no documentada) y el contenido del directorio `skills/` del repositorio.
 3. Evaluación de la biblioteca YAML (§7.3) y del SDK de MCP (versiones, licencias, CVE).
 4. Contenido actual de `src/`, `skills/` y `venv/` del repositorio, para no contradecir trabajo previo.
