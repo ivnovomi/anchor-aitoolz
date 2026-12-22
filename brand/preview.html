@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ANCHOR — brand system preview</title>
+<style>
+@font-face{font-family:"Archivo";src:url("_vendor/fonts/Archivo-VF.ttf") format("truetype");font-weight:100 900;font-stretch:62% 125%}
+@font-face{font-family:"JetBrains Mono";src:url("_vendor/fonts/JetBrainsMono-VF.ttf") format("truetype");font-weight:100 800}
+:root{--abyss:#07131F;--hull:#0F2436;--current:#1B3A54;--fog:#8FA3B6;--chart:#F3EFE6;--ink:#0B1A28;--signal:#E9A23B;--bronze:#9A5A08;--tide:#46C2B0;--slate:#4A5D70}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;background:var(--abyss);color:var(--chart);font-family:Archivo,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{padding:72px 88px}
+.label{font-family:"JetBrains Mono";font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--fog)}
+h1{font-weight:640;font-stretch:108%;font-size:64px;letter-spacing:-.02em;line-height:1.02}
+h2{font-family:"JetBrains Mono";font-weight:500;font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:var(--signal);margin:0 0 22px;padding-top:22px;border-top:1px solid #1d3348}
+section{margin-top:64px}
+.grid{display:grid;gap:20px}
+.tile{border-radius:14px;display:flex;align-items:center;justify-content:center;padding:36px;min-height:200px;position:relative}
+.tile .label{position:absolute;left:18px;bottom:14px;font-size:11px}
+.sw{border-radius:12px;padding:18px;height:150px;display:flex;flex-direction:column;justify-content:flex-end;font-family:"JetBrains Mono";font-size:13px;letter-spacing:.04em}
+.sw b{font-family:Archivo;font-size:18px;font-weight:600;letter-spacing:0;margin-bottom:6px}
+img{display:block}
+.shot{width:100%;border-radius:10px;border:1px solid #1d3348}
+.cap{margin-top:8px}
+</style></head><body><div class="wrap">
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+  <div><div class="label" style="color:var(--signal)">Brand system · v0.1 · December 2026</div>
+  <h1 style="margin-top:18px">ANCHOR<br><span style="color:var(--signal)">Agents change. The project holds.</span></h1></div>
+  <img src="logo/svg/anchor-symbol-dark.svg" height="150">
+</div>
+
+<section><h2>01 · Logo</h2>
+<div class="grid" style="grid-template-columns:2fr 1fr 1fr">
+  <div class="tile" style="background:var(--abyss);border:1px solid #1d3348"><img src="logo/svg/anchor-lockup-horizontal-dark.svg" height="86"><span class="label">horizontal · dark</span></div>
+  <div class="tile" style="background:var(--hull)"><img src="logo/svg/anchor-lockup-stacked-dark.svg" height="150"><span class="label">stacked · dark</span></div>
+  <div class="tile" style="background:var(--hull)"><img src="logo/svg/anchor-symbol-dark.svg" height="130"><span class="label">symbol</span></div>
+  <div class="tile" style="background:var(--chart)"><img src="logo/svg/anchor-lockup-horizontal-light.svg" height="86"><span class="label" style="color:var(--slate)">horizontal · light</span></div>
+  <div class="tile" style="background:#fff"><img src="logo/svg/anchor-lockup-stacked-black.svg" height="150"><span class="label" style="color:var(--slate)">mono · black</span></div>
+  <div class="tile" style="background:var(--bronze)"><img src="logo/svg/anchor-lockup-stacked-white.svg" height="150"><span class="label" style="color:#fff">mono · white</span></div>
+</div>
+<div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:20px">
+  <div class="tile" style="background:#fff;gap:26px;align-items:flex-end">
+    <img src="logo/favicon/favicon-16.png" width="16"><img src="logo/favicon/favicon-32.png" width="32"><img src="logo/favicon/favicon-48.png" width="48"><span class="label" style="color:var(--slate)">favicon 16 · 32 · 48 (actual px)</span></div>
+  <div class="tile" style="background:#20262c"><img src="logo/app-icon/app-icon.svg" width="140"><span class="label">app icon</span></div>
+  <div class="tile" style="background:var(--chart)"><div style="width:150px;height:150px;border-radius:50%;background:var(--abyss);display:flex;align-items:center;justify-content:center"><img src="logo/svg/anchor-symbol-dark.svg" width="96"></div><span class="label" style="color:var(--slate)">avatar crop</span></div>
+  <div class="tile" style="background:var(--abyss);border:1px solid #1d3348;flex-direction:column;gap:14px">
+    <div style="position:relative;border:1px dashed rgba(233,162,59,.5);padding:22px"><img src="logo/svg/anchor-lockup-horizontal-dark.svg" height="40"></div>
+    <span class="label">clear space = 1 ring (Ø shackle)</span></div>
+</div></section>
+
+<section><h2>02 · Colour</h2>
+<div class="grid" style="grid-template-columns:repeat(6,1fr)">
+  <div class="sw" style="background:#07131F;border:1px solid #1d3348"><b>Abyss</b>#07131F · ground</div>
+  <div class="sw" style="background:#0F2436"><b>Hull</b>#0F2436 · surface</div>
+  <div class="sw" style="background:#1B3A54"><b>Current</b>#1B3A54 · lines</div>
+  <div class="sw" style="background:#8FA3B6;color:var(--ink)"><b>Fog</b>#8FA3B6 · muted text</div>
+  <div class="sw" style="background:#F3EFE6;color:var(--ink)"><b>Chart</b>#F3EFE6 · paper</div>
+  <div class="sw" style="background:#0B1A28;border:1px solid #1d3348"><b>Ink</b>#0B1A28 · text on paper</div>
+  <div class="sw" style="background:#E9A23B;color:var(--ink)"><b>Signal</b>#E9A23B · accent on dark</div>
+  <div class="sw" style="background:#9A5A08"><b>Bronze</b>#9A5A08 · accent on paper</div>
+  <div class="sw" style="background:#46C2B0;color:var(--ink)"><b>Tide</b>#46C2B0 · ok / success</div>
+  <div class="sw" style="background:#0E7266"><b>Tide Deep</b>#0E7266 · ok on paper</div>
+  <div class="sw" style="background:#E5533D;color:var(--ink)"><b>Flare</b>#E5533D · danger (sparingly)</div>
+  <div class="sw" style="background:#4A5D70"><b>Slate</b>#4A5D70 · muted on paper</div>
+</div></section>
+
+<section><h2>03 · Type</h2>
+<div class="grid" style="grid-template-columns:1.3fr 1fr">
+  <div class="tile" style="background:var(--hull);justify-content:flex-start;flex-direction:column;align-items:flex-start;gap:14px">
+    <div style="font-size:56px;font-weight:640;font-stretch:108%;letter-spacing:-.02em;line-height:1">Context that <span style="color:var(--signal)">stays put.</span></div>
+    <div style="font-size:20px;color:#C9D3DC;line-height:1.4;max-width:620px">Archivo — display 600–640 at width 108%, body 400 at width 100%. Wordmark: Archivo 620 / width 112%, tracked +130, outlined.</div>
+    <span class="label">Archivo · SIL OFL 1.1</span></div>
+  <div class="tile" style="background:#050e17;border:1px solid #1d3348;justify-content:flex-start;align-items:flex-start;flex-direction:column;gap:6px;font-family:'JetBrains Mono';font-size:19px;line-height:1.7;color:#C9D3DC">
+    <div><span style="color:var(--signal)">$</span> anchor doctor</div>
+    <div><span style="color:var(--tide)">✓</span> store    plain text · git-tracked</div>
+    <div><span style="color:var(--signal)">?</span> 1 item needs review</div>
+    <span class="label">JetBrains Mono · SIL OFL 1.1</span></div>
+</div></section>
+
+<section><h2>04 · Social &amp; repository</h2>
+<div class="grid" style="grid-template-columns:1fr 1fr">
+  <div><img class="shot" src="social/github-social-1280x640.png"><div class="label cap">GitHub social preview · 1280×640</div></div>
+  <div><img class="shot" src="social/og-1200x630.png"><div class="label cap">Open Graph · 1200×630</div></div>
+  <div><img class="shot" src="social/readme-hero-dark-1280x400.png"><div class="label cap">README hero · dark</div></div>
+  <div><img class="shot" src="social/readme-hero-light-1280x400.png"><div class="label cap">README hero · light</div></div>
+  <div><img class="shot" src="social/x-header-1500x500.png"><div class="label cap">X header · 1500×500</div></div>
+  <div><img class="shot" src="social/linkedin-banner-1584x396.png"><div class="label cap">LinkedIn banner · 1584×396</div></div>
+</div>
+<div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:20px">
+  <div><img class="shot" src="social/post-01-problem-1080x1080.png"><div class="label cap">Post 01 · problem</div></div>
+  <div><img class="shot" src="social/post-02-idea-1080x1080.png"><div class="label cap">Post 02 · idea</div></div>
+  <div><img class="shot" src="social/post-03-cli-1080x1080.png"><div class="label cap">Post 03 · CLI</div></div>
+  <div><img class="shot" src="social/post-04-principles-1080x1080.png"><div class="label cap">Post 04 · principles</div></div>
+</div>
+<div class="grid" style="grid-template-columns:1fr 2.6fr;margin-top:20px;align-items:start">
+  <div><img class="shot" src="social/story-1080x1920.png"><div class="label cap">Story · 1080×1920</div></div>
+  <div><img class="shot" src="social/thumbnail-1280x720.png"><div class="label cap">Thumbnail · 1280×720</div></div>
+</div></section>
+<div class="label" style="margin-top:56px">ANCHOR is in early development (v0.1.0, specification phase). Visuals are design previews; CLI output shown is illustrative.</div>
+</div></body></html>
