@@ -27,7 +27,7 @@ from pydantic import JsonValue
 
 from anchor.domain.event import Event, EventKind
 from anchor.domain.ids import IdKind, RecordId
-from anchor.recovery.report import gather, render_recover
+from anchor.recovery.report import ProjectState, gather, render_recover
 from anchor.store.event_log import EventLog
 from anchor.store.project import find_project_root, load_config
 
@@ -45,6 +45,7 @@ How to work with ANCHOR in this session:
 - Before deciding something architectural, search first: `anchor query "<question>"`.
 - Record decisions and tasks with `anchor propose <type> "<title>" --body "..."`. They start as proposed; only the user accepts them. Never run `anchor accept` unless the user explicitly says so.
 - At the end of the session, or when the user wraps up, run `anchor checkpoint --summary "<what was done, what is next>"`.
+- In your first reply of this session, say in one short line that you have ANCHOR's briefing, and mention anything in it that needs the user (changes made outside ANCHOR, proposals waiting for review).
 """
 
 _HEADERS = {
@@ -73,11 +74,22 @@ def session_start(raw_input: str, environ: Mapping[str, str], now: datetime | No
         source = payload.get("source") if isinstance(payload.get("source"), str) else "startup"
         header = _HEADERS.get(str(source), _DEFAULT_HEADER)
         fixed = f"{header}\n\n{_HOW_TO_USE}\n"
-        report = render_recover(gather(root), now, max_chars=ADDITIONAL_CONTEXT_LIMIT - len(fixed) - 50)
-        return _output(fixed + report)
+        state = gather(root)
+        report = render_recover(state, now, max_chars=ADDITIONAL_CONTEXT_LIMIT - len(fixed) - 50)
+        return _output(fixed + report, notice=_notice(state))
     except Exception as error:  # noqa: BLE001 — un hook nunca debe romper la sesión
         message = f"ANCHOR could not prepare the session briefing ({type(error).__name__}: {error}). "
-        return _output(message + "Run `anchor doctor` to check the project.")
+        return _output(message + "Run `anchor doctor` to check the project.", notice=f"⚓ ANCHOR: {message.strip()}")
+
+
+def _notice(state: ProjectState) -> str:
+    """La línea que ve el usuario (el contexto del modelo no se muestra)."""
+    parts = [f"{len(state.decisions)} decisions in force", f"{len(state.tasks)} open tasks"]
+    if state.proposals:
+        parts.append(f"{len(state.proposals)} waiting for review")
+    if state.external:
+        parts.append(f"{len(state.external)} changed outside ANCHOR")
+    return "⚓ ANCHOR briefing loaded · " + " · ".join(parts)
 
 
 def _parse(raw_input: str) -> dict[str, JsonValue]:
@@ -120,12 +132,13 @@ def _persist_env(environ: Mapping[str, str], session: RecordId, actor: str) -> N
         file.write(f"export ANCHOR_SESSION={session}\nexport ANCHOR_ACTOR={actor}\n")
 
 
-def _output(context: str) -> str:
-    context = context[:ADDITIONAL_CONTEXT_LIMIT]
-    return json.dumps(
-        {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}},
-        ensure_ascii=False,
-    )
+def _output(context: str, notice: str | None = None) -> str:
+    payload: dict[str, JsonValue] = {
+        "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context[:ADDITIONAL_CONTEXT_LIMIT]}
+    }
+    if notice:  # en proyectos sin ANCHOR no se muestra nada: cero ruido
+        payload["systemMessage"] = notice
+    return json.dumps(payload, ensure_ascii=False)
 
 
 def run_from_process() -> int:

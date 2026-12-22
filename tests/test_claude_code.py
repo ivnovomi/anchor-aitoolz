@@ -58,6 +58,16 @@ def test_briefing_with_rules_and_state(project: Path) -> None:
     assert len(text) <= ADDITIONAL_CONTEXT_LIMIT
 
 
+def test_user_sees_a_one_line_notice(project: Path) -> None:
+    payload = json.loads(session_start(hook_input(project), {}, NOW))
+
+    assert payload["systemMessage"] == "⚓ ANCHOR briefing loaded · 1 decisions in force · 0 open tasks"
+
+
+def test_no_notice_where_anchor_is_not_used(tmp_path: Path) -> None:
+    assert "systemMessage" not in json.loads(session_start(hook_input(tmp_path), {}, NOW))
+
+
 def test_compaction_has_its_own_header(project: Path) -> None:
     text = context(session_start(hook_input(project, source="compact"), {}, NOW))
 
