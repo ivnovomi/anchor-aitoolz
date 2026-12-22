@@ -84,6 +84,29 @@ def test_heartbeat_event(project: Path) -> None:
     assert started[0].data == {"adapter": "claude-code", "source": "startup", "agent_session_id": "abc-123"}
 
 
+@pytest.mark.parametrize(
+    ("model", "actor"),
+    [("claude-opus-4-6[1m]", "agent:claude-code:claude-opus-4-6-1m"), (None, "agent:claude-code:unknown")],
+)
+def test_actor_from_the_reported_model(project: Path, model: str | None, actor: str) -> None:
+    session_start(hook_input(project, **({"model": model} if model else {})), {}, NOW)
+
+    events, _ = EventLog(project).read_all()
+    assert [e.actor for e in events if e.kind is EventKind.SESSION_STARTED] == [actor]
+
+
+def test_proposed_tasks_count_as_waiting_for_review(project: Path) -> None:
+    service = RecordService(project, Session.start("human:owner"))
+    service.propose(record_type="task.item", title="Escribir la guía")
+    service.propose(record_type="memory.decision", title="Usar ruff")
+
+    payload = json.loads(session_start(hook_input(project), {}, NOW))
+    text = payload["hookSpecificOutput"]["additionalContext"]
+
+    assert payload["systemMessage"].endswith("1 open tasks · 2 waiting for review")
+    assert "Waiting for human review (1)" in text and "+ the 1 proposed tasks above (2 in all)" in text
+
+
 def test_env_file_links_later_commands_to_the_session(project: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
     env_file = tmp_path_factory.mktemp("env") / "env.sh"
 

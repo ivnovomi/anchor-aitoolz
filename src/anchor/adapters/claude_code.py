@@ -85,8 +85,8 @@ def session_start(raw_input: str, environ: Mapping[str, str], now: datetime | No
 def _notice(state: ProjectState) -> str:
     """La línea que ve el usuario (el contexto del modelo no se muestra)."""
     parts = [f"{len(state.decisions)} decisions in force", f"{len(state.tasks)} open tasks"]
-    if state.proposals:
-        parts.append(f"{len(state.proposals)} waiting for review")
+    if state.awaiting_review:
+        parts.append(f"{state.awaiting_review} waiting for review")
     if state.external:
         parts.append(f"{len(state.external)} changed outside ANCHOR")
     return "⚓ ANCHOR briefing loaded · " + " · ".join(parts)
@@ -108,6 +108,9 @@ def _project_dir(payload: Mapping[str, JsonValue], environ: Mapping[str, str]) -
 
 
 def _actor(payload: Mapping[str, JsonValue]) -> str:
+    # `model` es opcional en SessionStart: Claude Code lo omite, por ejemplo,
+    # tras `/clear` o al restaurar una conversación. Sin él, el actor es
+    # honesto: `agent:claude-code:unknown`, nunca un modelo inventado.
     model = payload.get("model")
     if isinstance(model, dict):  # por si llega como objeto {"id": ...}
         model = model.get("id")

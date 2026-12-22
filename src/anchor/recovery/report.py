@@ -63,6 +63,16 @@ class ProjectState:
     errors: int
     warnings: int
 
+    @property
+    def proposed_tasks(self) -> int:
+        """Tareas propuestas: salen en "Open tasks", pero también esperan revisión."""
+        return sum(1 for r in self.tasks if r.status is Status.PROPOSED)
+
+    @property
+    def awaiting_review(self) -> int:
+        """Todo lo que `anchor review` mostraría."""
+        return len(self.proposals) + self.proposed_tasks
+
 
 def gather(root: Path) -> ProjectState:
     store = RecordStore(root)
@@ -167,12 +177,15 @@ def _recover_text(state: ProjectState, now: datetime, limit: int) -> str:
     _section(out, "Constraints in force", state.constraints, limit, _record_line)
     _section(out, "Decisions in force", state.decisions, limit, _record_line, empty="none accepted yet")
     _section(out, "Open tasks", state.tasks, limit, _task_line)
-    _section(out, "Waiting for human review", state.proposals, limit, _record_line)
+    _section(out, "Waiting for human review", state.proposals, limit, _record_line,
+             empty="nothing else" if state.proposed_tasks else None)
+    if state.proposed_tasks:
+        out.append(f"  + the {state.proposed_tasks} proposed tasks above ({state.awaiting_review} in all)")
 
     if state.errors or state.warnings:
         out += ["", f"Integrity: {state.errors} errors, {state.warnings} warnings. Run `anchor doctor`."]
 
-    out += ["", "More: anchor show <file> · anchor query \"<question>\" · anchor log"]
+    out += ["", "More: anchor show <id> · anchor query \"<question>\" · anchor log"]
     return "\n".join(out) + "\n"
 
 
@@ -243,7 +256,7 @@ def checkpoint_content(
     lines += ["", "## Open", ""]
     lines.append(f"- Tasks: {len(state.tasks)}")
     lines += [f"  - {r.id} ({r.status}) {r.title}" for r in state.tasks[:30]]
-    lines.append(f"- Waiting for review: {len(state.proposals)}")
+    lines.append(f"- Waiting for review: {state.awaiting_review} (including {state.proposed_tasks} proposed tasks)")
     lines += [f"  - {r.id} {r.title}" for r in state.proposals[:30]]
 
     if summary:
