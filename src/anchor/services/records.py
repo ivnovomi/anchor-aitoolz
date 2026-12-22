@@ -78,6 +78,39 @@ class RecordService:
     ) -> Record:
         """Crea un registro nuevo en estado `proposed` (FR-204)."""
         now = self._now()
+        record = self._new_record(
+            record_type=record_type, title=title, body=body, status=Status.PROPOSED, now=now,
+            category=category, scope=scope, importance=importance, source=source,
+        )
+        self._write([(None, record)], EventKind.RECORD_PROPOSED, now)
+        return record
+
+    def record_checkpoint(self, *, title: str, body: str, data: dict[str, JsonValue]) -> Record:
+        """Guarda un checkpoint (FR-701). Nace activo: no es una opinión que
+        revisar, sino una foto del estado generada por ANCHOR. `data` va en el
+        evento `checkpoint.created` (commit de Git, etc.) para que `recover`
+        sepa desde dónde comparar."""
+        now = self._now()
+        record = self._new_record(
+            record_type="checkpoint.session", title=title, body=body, status=Status.ACTIVE, now=now,
+            category="checkpoint",
+        )
+        self._write([(None, record)], EventKind.CHECKPOINT_CREATED, now, extra=data)
+        return record
+
+    def _new_record(
+        self,
+        *,
+        record_type: str,
+        title: str,
+        body: str,
+        status: Status,
+        now: datetime,
+        category: str | None = None,
+        scope: list[str] | None = None,
+        importance: int = 3,
+        source: str | None = None,
+    ) -> Record:
         try:
             kind = expected_kind(record_type)
         except ValueError as error:
@@ -89,7 +122,7 @@ class RecordService:
                     "id": RecordId.new(kind),
                     "type": record_type,
                     "title": title,
-                    "status": Status.PROPOSED,
+                    "status": status,
                     "importance": importance,
                     "category": category,
                     "scope": scope or [],
@@ -101,7 +134,6 @@ class RecordService:
             )
         except ValidationError as error:
             raise RecordFormatError(describe_validation_error(error)) from None
-        self._write([(None, record)], EventKind.RECORD_PROPOSED, now)
         return record
 
     def accept(self, record_id: RecordId, reason: str | None = None) -> Record:
@@ -142,6 +174,7 @@ class RecordService:
         kind: EventKind,
         now: datetime,
         reason: str | None = None,
+        extra: dict[str, JsonValue] | None = None,
     ) -> None:
         for before, after in changes:
             path = self.store.path_for(after)
@@ -154,6 +187,7 @@ class RecordService:
             }
             if reason:
                 data["reason"] = reason
+            data.update(extra or {})
             event = Event.new(
                 kind=kind, actor=self.session.actor, session=self.session.id, subject=after.id, data=data, now=now
             )

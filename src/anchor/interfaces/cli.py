@@ -11,6 +11,8 @@ Comandos:
     anchor log [--limit N] [--json]   historial de eventos
     anchor query TEXTO [--all] [--type T] [--json]   búsqueda de texto completo
     anchor index rebuild|status       índice derivado en .anchor/cache/
+    anchor recover [--json]           informe para empezar una sesión
+    anchor checkpoint [--summary T]   punto de control al acabar una sesión
 
 Los comandos que trabajan sobre un proyecto lo buscan desde la carpeta actual
 hacia arriba (o desde --project). El actor sale de --actor, de la variable
@@ -31,6 +33,7 @@ import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from anchor import __version__
@@ -40,6 +43,7 @@ from anchor.domain.lifecycle import TransitionError
 from anchor.domain.integrity import Issue, Severity
 from anchor.domain.record import ACTOR_PATTERN, Status
 from anchor.index.sqlite_index import RecordIndex
+from anchor.recovery.report import DEFAULT_MAX_CHARS, checkpoint_content, gather, recover_json, render_recover
 from anchor.services.records import RecordNotFoundError, RecordService, Session
 from anchor.store.doctor import Finding, run_doctor
 from anchor.store.event_log import EventLog
@@ -138,6 +142,17 @@ def _build_parser() -> argparse.ArgumentParser:
         action = index_commands.add_parser(name, parents=[in_project], help=help_text)
         action.add_argument("--json", action="store_true", help="machine-readable output")
         action.set_defaults(handler=_cmd_index, action=name)
+
+    recover = commands.add_parser("recover", parents=[in_project], help="session-start briefing")
+    recover.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS, help="size limit of the text report")
+    recover.add_argument("--json", action="store_true", help="machine-readable output")
+    recover.set_defaults(handler=_cmd_recover)
+
+    checkpoint = commands.add_parser("checkpoint", parents=[in_project], help="record the state at the end of a session")
+    summary = checkpoint.add_mutually_exclusive_group()
+    summary.add_argument("--summary", help="what was done, in your words (stored as unverified)")
+    summary.add_argument("--summary-file", type=Path, help="read the summary from a file")
+    checkpoint.set_defaults(handler=_cmd_checkpoint)
 
     log = commands.add_parser("log", parents=[in_project], help="show the event history")
     log.add_argument("--limit", type=int, default=20)
@@ -432,6 +447,30 @@ def _cmd_index(args: argparse.Namespace) -> int:
             code = EXIT_OK if status.fresh or not status.exists else EXIT_INVALID
         print(json.dumps(payload, indent=2, ensure_ascii=False) if args.json else text)
         return code
+    return _run(action)
+
+
+def _cmd_recover(args: argparse.Namespace) -> int:
+    def action() -> int:
+        state = gather(_project_root(args))
+        now = datetime.now(UTC)
+        if args.json:
+            print(json.dumps(recover_json(state, now), indent=2, ensure_ascii=False))
+        else:
+            print(render_recover(state, now, max_chars=args.max_chars), end="")
+        return EXIT_OK
+    return _run(action)
+
+
+def _cmd_checkpoint(args: argparse.Namespace) -> int:
+    def action() -> int:
+        service = _service(args)
+        summary = args.summary_file.read_text(encoding="utf-8") if args.summary_file else args.summary
+        title, body, data = checkpoint_content(gather(service.store.root), summary)
+        record = service.record_checkpoint(title=title, body=body, data=data)
+        path = service.store.path_for(record).relative_to(service.store.root).as_posix()
+        print(f"checkpoint  {record.id}  {path}")
+        return EXIT_OK
     return _run(action)
 
 
