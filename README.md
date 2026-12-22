@@ -16,7 +16,7 @@
   <a href="https://github.com/ivnovomi/anchor-aitoolz/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.1.0-E9A23B?style=flat-square&labelColor=07131F"></a>
   <a href="#status"><img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-E9A23B?style=flat-square&labelColor=07131F"></a>
   <a href="pyproject.toml"><img alt="Python 3.12–3.15" src="https://img.shields.io/badge/python-3.12%E2%80%933.15-46C2B0?style=flat-square&labelColor=07131F&logo=python&logoColor=F3EFE6"></a>
-  <a href="tests"><img alt="176 tests" src="https://img.shields.io/badge/tests-176%20passing-46C2B0?style=flat-square&labelColor=07131F"></a>
+  <a href="https://github.com/ivnovomi/anchor-aitoolz/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ivnovomi/anchor-aitoolz/ci.yml?branch=main&style=flat-square&labelColor=07131F&label=tests"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-8FA3B6?style=flat-square&labelColor=07131F"></a>
   <a href="https://github.com/ivnovomi/anchor-aitoolz/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ivnovomi/anchor-aitoolz?style=flat-square&labelColor=07131F&color=E9A23B&logo=github&logoColor=F3EFE6"></a>
 </p>

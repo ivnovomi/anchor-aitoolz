@@ -1,0 +1,18 @@
+name: Bug report
+description: Something in ANCHOR does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Include the exact command, the output and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: ANCHOR version
+      placeholder: "0.1.0"
+  - type: input
+    attributes:
+      label: OS and Python version
+      placeholder: "Windows 11, Python 3.15"

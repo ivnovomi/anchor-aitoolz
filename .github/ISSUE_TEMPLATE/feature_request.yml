@@ -1,0 +1,13 @@
+name: Idea or feature request
+description: Suggest something that would help your agents keep the thread
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: The problem
+      description: What goes wrong today in your sessions with AI agents?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What would help
