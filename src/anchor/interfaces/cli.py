@@ -13,6 +13,7 @@ Comandos:
     anchor index rebuild|status       índice derivado en .anchor/cache/
     anchor recover [--json]           informe para empezar una sesión
     anchor checkpoint [--summary T]   punto de control al acabar una sesión
+    anchor hook claude-code session-start   hook de Claude Code (stdin JSON → stdout JSON)
 
 Los comandos que trabajan sobre un proyecto lo buscan desde la carpeta actual
 hacia arriba (o desde --project). El actor sale de --actor, de la variable
@@ -153,6 +154,11 @@ def _build_parser() -> argparse.ArgumentParser:
     summary.add_argument("--summary", help="what was done, in your words (stored as unverified)")
     summary.add_argument("--summary-file", type=Path, help="read the summary from a file")
     checkpoint.set_defaults(handler=_cmd_checkpoint)
+
+    hook = commands.add_parser("hook", help="entry point for agent hooks (reads JSON on stdin)")
+    hook.add_argument("agent", choices=["claude-code"])
+    hook.add_argument("event", choices=["session-start"])
+    hook.set_defaults(handler=_cmd_hook)
 
     log = commands.add_parser("log", parents=[in_project], help="show the event history")
     log.add_argument("--limit", type=int, default=20)
@@ -472,6 +478,12 @@ def _cmd_checkpoint(args: argparse.Namespace) -> int:
         print(f"checkpoint  {record.id}  {path}")
         return EXIT_OK
     return _run(action)
+
+
+def _cmd_hook(args: argparse.Namespace) -> int:
+    from anchor.adapters import claude_code
+
+    return claude_code.run_from_process()
 
 
 # --- check -------------------------------------------------------------------

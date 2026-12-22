@@ -1,0 +1,161 @@
+"""Pruebas del adaptador de Claude Code y de los archivos del plugin."""
+
+import json
+import re
+import subprocess
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from anchor.adapters.claude_code import ADDITIONAL_CONTEXT_LIMIT, session_start
+from anchor.domain.event import EventKind
+from anchor.services.records import RecordService, Session
+from anchor.store.event_log import EventLog
+from anchor.store.project import anchor_dir, init_project
+from anchor.store.safe_yaml import load_mapping
+
+REPO = Path(__file__).resolve().parents[1]
+PLUGIN = REPO / "plugins" / "anchor"
+NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+
+
+def context(output: str) -> str:
+    payload = json.loads(output)
+    assert payload["hookSpecificOutput"]["hookEventName"] == "SessionStart"
+    return payload["hookSpecificOutput"]["additionalContext"]
+
+
+def hook_input(root: Path, **fields: object) -> str:
+    return json.dumps({"session_id": "abc-123", "source": "startup", "cwd": str(root), **fields})
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    init_project(tmp_path)
+    service = RecordService(tmp_path, Session.start("human:owner"))
+    decision = service.propose(record_type="memory.decision", title="Usar uv para todo", importance=5)
+    service.accept(decision.id)
+    return tmp_path
+
+
+def test_project_without_anchor_only_gets_an_invitation(tmp_path: Path) -> None:
+    text = context(session_start(hook_input(tmp_path), {}, NOW))
+
+    assert "/anchor:start" in text and "Do not create one" in text
+    assert not anchor_dir(tmp_path).exists()
+
+
+def test_briefing_with_rules_and_state(project: Path) -> None:
+    text = context(session_start(hook_input(project, model="claude-opus-5-5"), {}, NOW))
+
+    assert text.startswith("ANCHOR is active in this project.")
+    assert "Never run `anchor accept`" in text
+    assert "Decisions in force (1)" in text and "Usar uv para todo" in text
+    assert len(text) <= ADDITIONAL_CONTEXT_LIMIT
+
+
+def test_compaction_has_its_own_header(project: Path) -> None:
+    text = context(session_start(hook_input(project, source="compact"), {}, NOW))
+
+    assert text.startswith("ANCHOR: the conversation was compacted.")
+
+
+def test_heartbeat_event(project: Path) -> None:
+    session_start(hook_input(project, model="claude-opus-5-5"), {}, NOW)
+
+    events, _ = EventLog(project).read_all()
+    started = [e for e in events if e.kind is EventKind.SESSION_STARTED]
+    assert len(started) == 1
+    assert started[0].actor == "agent:claude-code:claude-opus-5-5"
+    assert started[0].data == {"adapter": "claude-code", "source": "startup", "agent_session_id": "abc-123"}
+
+
+def test_env_file_links_later_commands_to_the_session(project: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    env_file = tmp_path_factory.mktemp("env") / "env.sh"
+
+    session_start(hook_input(project), {"CLAUDE_ENV_FILE": str(env_file)}, NOW)
+
+    lines = env_file.read_text(encoding="utf-8").splitlines()
+    assert re.fullmatch(r"export ANCHOR_SESSION=ses_[0-9A-Z]{26}", lines[0])
+    assert lines[1] == "export ANCHOR_ACTOR=agent:claude-code:unknown"
+
+
+def test_project_dir_from_environment_wins(project: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+
+    text = context(session_start(hook_input(elsewhere), {"CLAUDE_PROJECT_DIR": str(project)}, NOW))
+
+    assert "Usar uv para todo" in text
+
+
+@pytest.mark.parametrize("raw", ["", "no es json", "[1, 2]", '{"cwd": 42}'])
+def test_garbage_input_never_breaks(raw: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)  # sin cwd en la entrada, el hook usa la carpeta actual
+    context(session_start(raw, {}, NOW))  # siempre un JSON válido
+
+
+def test_broken_project_reports_instead_of_failing(project: Path) -> None:
+    (anchor_dir(project) / "anchor.toml").write_text("schema_version = 99\n", encoding="utf-8")
+
+    text = context(session_start(hook_input(project), {}, NOW))
+
+    assert text.startswith("ANCHOR could not prepare the session briefing") and "anchor doctor" in text
+
+
+def test_briefing_fits_with_many_records(project: Path) -> None:
+    service = RecordService(project, Session.start("human:owner"))
+    for n in range(150):
+        service.propose(record_type="memory.decision", title=f"Propuesta {n} " + "con un título largo " * 8)
+
+    text = context(session_start(hook_input(project), {}, NOW))
+
+    assert len(text) <= ADDITIONAL_CONTEXT_LIMIT
+    assert "Waiting for human review (150)" in text
+
+
+def test_cli_entry_point_speaks_utf8(project: Path) -> None:
+    code = "from anchor.interfaces.cli import main; raise SystemExit(main(['hook', 'claude-code', 'session-start']))"
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        input=hook_input(project, model="modelo-ñ").encode("utf-8"),
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0
+    assert "Usar uv para todo" in context(result.stdout.decode("utf-8"))
+
+
+# --- archivos del plugin -----------------------------------------------------
+
+
+def test_plugin_manifest_and_marketplace() -> None:
+    manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    marketplace = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+
+    assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", manifest["name"])
+    [entry] = marketplace["plugins"]
+    assert entry["name"] == manifest["name"]
+    assert (REPO / entry["source"]).resolve() == PLUGIN
+
+
+def test_hook_uses_exec_form_with_our_command() -> None:
+    hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+    [group] = hooks["SessionStart"]
+    [hook] = group["hooks"]
+
+    assert "matcher" not in group  # todas las fuentes: startup, resume, clear, compact
+    assert (hook["type"], hook["command"], hook["args"]) == ("command", "anchor", ["hook", "claude-code", "session-start"])
+
+
+@pytest.mark.parametrize("skill", sorted(p.name for p in (PLUGIN / "skills").iterdir()))
+def test_skills_follow_the_agent_skills_spec(skill: str) -> None:
+    text = (PLUGIN / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+    frontmatter = load_mapping(text.split("---\n")[1])
+
+    assert frontmatter["name"] == skill
+    assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", skill) and len(skill) <= 64
+    assert 1 <= len(str(frontmatter["description"])) <= 1024
+    assert len(text.splitlines()) < 500

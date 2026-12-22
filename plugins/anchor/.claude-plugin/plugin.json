@@ -1,0 +1,10 @@
+{
+  "name": "anchor",
+  "displayName": "ANCHOR",
+  "description": "Project memory for AI coding agents: every session starts with the project's decisions, open tasks and recent changes, even after compaction. Agents change. The project holds.",
+  "author": { "name": "ivnovomi", "url": "https://github.com/ivnovomi" },
+  "homepage": "https://ivnovomi.github.io/anchor-aitoolz/",
+  "repository": "https://github.com/ivnovomi/anchor-aitoolz",
+  "license": "Apache-2.0",
+  "keywords": ["memory", "context", "continuity", "decisions", "local-first"]
+}

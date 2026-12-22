@@ -1,0 +1,17 @@
+{
+  "description": "ANCHOR: inject the project's state at session start and after every compaction.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "anchor",
+            "args": ["hook", "claude-code", "session-start"],
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

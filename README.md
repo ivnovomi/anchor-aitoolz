@@ -168,10 +168,11 @@ flowchart LR
 | ✅ | **Records and validation** | IDs, schema, canonical format, `check` · `show` · `fmt` |
 | ✅ | **Project and integrity** | `init`, `doctor` |
 | ✅ | **History and lifecycle** | Event log, `propose` · `accept` · `reject` · `supersede` · `log` |
-| 🔨 | **Search index** | SQLite + full-text search: `anchor query "yaml"` |
-| 🔨 | **Recovery** | `anchor recover`: a briefing at every session start, with what happened, what is half done and which decisions rule |
+| ✅ | **Search index** | SQLite + full-text search: `anchor query "which python version?"` |
+| ✅ | **Recovery** | `anchor recover` and `anchor checkpoint`: a briefing at every session start, with what happened, what is half done and which decisions rule |
+| 🔨 | **Claude Code plugin** (alpha) | Install once, run `/anchor:start`. The briefing is injected automatically at session start and after every compaction. See [`plugins/anchor`](plugins/anchor/) |
 | 🔜 | **Context engine** | Context packages with a token budget and citations, so the agent never reads the whole folder |
-| 🔜 | **Agent plugin** | Install once, type `/anchor:start`. Hooks inject the briefing automatically, even after compaction. MCP tools for Claude Code, then Codex |
+| 🔜 | **MCP server and Codex** | MCP tools for Claude Code, then the same experience in Codex |
 | 🔜 | **Guardian** | File protection levels (L0–L4) with an honest report of what is really enforced |
 
 The full design is in the [product specification](docs/spec/0001-product-specification.md), and every dependency choice is backed by a [research report](docs/research/).
