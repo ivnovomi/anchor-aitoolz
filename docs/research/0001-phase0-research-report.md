@@ -347,7 +347,7 @@ La directiva describe seis familias de nodos y ocho subsistemas. **Riesgo princi
 |---|---|---|---|---|
 | **D1** ✅ **APROBADA 2026-12-22** → [ADR-0001](../decisions/ADR-0001-knowledge-source-of-truth.md) | Fuente de verdad del conocimiento | Texto plano en `.anchor/` versionado en Git + SQLite derivado | SQLite como fuente de verdad (más simple al consultar, opaco en diffs, punto único de corrupción) | Alta: migración de todos los datos |
 | **D2** | Alcance del Guardian en la primera versión | G1+G2 con informe honesto de garantías; G4 (usuario dedicado o WSL2) en la Fase 5 | Diseñar G4 desde el inicio | Media |
-| **D3** | Versión de Python | 3.12–3.14 con `uv`, sin usar el 3.15 del sistema | Exigir 3.15 (rompe la compatibilidad con Graphify y quizá con wheels nativas) | Media |
+| **D3** ✅ APROBADA 2026-12-22: **3.12–3.15** (ver informe 0004 §3) | Versión de Python | 3.12–3.14 con `uv`, sin usar el 3.15 del sistema | Exigir 3.15 (rompe la compatibilidad con Graphify y quizá con wheels nativas) | Media |
 | **D4** ✅ **APROBADA 2026-12-22** (repositorio inicializado, rama `main`) | Inicializar Git en `anchor-aitoolz` | Sí, antes de cualquier cambio de código (es requisito de la Regla 3) | — | — |
 | **D5** | Integración con Graphify | Importador de `graph.json`, sin fork y sin ejecución implícita | Extractor propio con tree-sitter | Media |
 | **D6** | Protocolo de plugins de terceros | Fuera de proceso; evaluar "plugin = servidor MCP" en la Fase 1 | Pluggy en proceso (sin aislamiento) | Alta |

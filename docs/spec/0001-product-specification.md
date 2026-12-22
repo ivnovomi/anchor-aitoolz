@@ -150,7 +150,7 @@ ANCHOR es una infraestructura local que preserva, relaciona, protege y entrega e
 | NFR-04 | **Trazabilidad:** toda mutación genera un evento con actor, sesión, marca de tiempo y hash antes/después. |
 | NFR-05 | **Rendimiento (objetivo, se medirá en la Fase 8):** `context` < 1 s y `recover` < 2 s con 10 000 registros y un índice actualizado; reindexación incremental proporcional a los archivos cambiados. |
 | NFR-06 | **Plataformas:** Windows 10/11 nativo (prioritario, por ser el entorno del usuario), Linux, macOS y WSL2. Rutas con `pathlib`, normalizadas a POSIX en los registros. |
-| NFR-07 | **Python 3.12–3.14** ⏳ D3, con intérpretes gestionados por `uv`. |
+| NFR-07 | **Python 3.12–3.15** (D3 aprobada el 2026-12-22), con intérpretes gestionados por `uv`. Graphify (`<3.15`) se ejecuta con su propio intérprete (`uv tool`), fuera del entorno de ANCHOR. |
 | NFR-08 | **Dependencias mínimas y evaluadas** (Regla 9); cada dependencia nueva se justifica en una ADR breve. |
 | NFR-09 | **Tipado estricto** (mypy o pyright en modo estricto) y límites entre paquetes verificados con `import-linter`. |
 | NFR-10 | **Comprobabilidad:** el dominio es puro (sin E/S); el almacenamiento es intercambiable en los tests. |
@@ -200,7 +200,7 @@ ANCHOR es una infraestructura local que preserva, relaciona, protege y entrega e
 
 ### 7.2 Identificadores
 
-- **Registros:** `<prefijo>_<ULID>` (p. ej. `dec_01JFX…`, `mem_…`, `res_…`, `pol_…`, `tsk_…`, `chk_…`). El ULID evita colisiones entre ramas o agentes y se puede ordenar por tiempo.
+- **Registros:** `<prefijo>_<ULID>` (p. ej. `dec_01JFX…`, `mem_…`, `res_…`, `pol_…`, `tsk_…`, `chk_…`). El ULID evita colisiones entre ramas o agentes y se puede ordenar por tiempo. El prefijo depende de la familia del `type`: `memory.decision` → `dec`; el resto de `memory.*` → `mem`; `research.*` → `res`; `policy.*` → `pol`; `task.*` → `tsk`; `checkpoint.*` → `chk`. Un registro cuyo prefijo no corresponde a su tipo es inválido.
 - **Código (derivado):** `code:<ruta-posix>` y `code:<ruta-posix>::<símbolo.calificado>`.
 - **Sesiones:** `ses_<ULID>`; **actores:** `human:<alias>`, `agent:<adaptador>:<modelo>`, `plugin:<id>`, `importer:<id>`.
 
@@ -211,7 +211,7 @@ Archivo Markdown con frontmatter YAML (formato familiar, legible y coherente con
 ```markdown
 ---
 schema: anchor.record/1
-id: dec_01JFX8Q2W3E4R5T6Y7U8I9O0P1
+id: dec_01JFX8Q2W3E4R5T6Y7V8J9K0P1
 type: memory.decision
 title: Texto plano como fuente de verdad
 status: active                 # proposed | active | superseded | archived | rejected
@@ -240,7 +240,7 @@ La fuente de verdad del conocimiento es texto plano en `.anchor/`…
 **Reglas:**
 - El nombre del archivo es igual a `id`; mover o renombrar un registro es un error de `doctor`.
 - `content_hash` no se guarda en el archivo: lo calcula el índice.
-- **Subconjunto YAML restringido** (escalares, listas, mapas; sin anclas, etiquetas ni tipos personalizados), leído con un *safe loader* y escrito por un serializador propio y determinista (orden de claves fijo) para que los diffs sean mínimos. La biblioteca de YAML es una dependencia **pendiente de evaluar**.
+- **Subconjunto YAML restringido** (escalares, listas, mapas; sin anclas, etiquetas ni tipos personalizados), leído con un cargador propio sobre `BaseLoader` de **PyYAML `>=6.0.5,<7`** (todo escalar es texto; se rechazan alias, etiquetas, claves `<<`, claves duplicadas y documentos múltiples; tamaño y profundidad limitados; Pydantic convierte los tipos) y escrito por un serializador propio y determinista (orden de claves fijo) para que los diffs sean mínimos. Ver [informe 0004](../research/0004-yaml-and-mcp-sdk.md).
 
 ### 7.4 Ciclo de vida
 
@@ -357,7 +357,7 @@ importer = "anchor_graphify:Importer"
 
 - **Formatos:** `schema: anchor.<tipo>/<mayor>`. ANCHOR lee la versión mayor actual y la anterior; `anchor migrate` hace la conversión explícita, con instantánea previa.
 - **Agentes:** cada adaptador declara las versiones del agente probadas; ante funcionalidades desconocidas (eventos de hook nuevos o retirados), el adaptador avisa en `doctor` en lugar de fallar en silencio.
-- **MCP:** se apunta a la especificación 2026-07-28 mediante el SDK oficial (versión pendiente de fijar tras verificarla).
+- **MCP:** se apunta a la especificación 2026-07-28 mediante el SDK oficial **`mcp>=2.4.0,<3`** (fijado en `uv.lock`), **solo transporte stdio**. Solo `anchor.interfaces.mcp` importa el SDK (contrato de `import-linter`), de modo que el CLI y `anchor hook` no lo cargan. Ver [informe 0004](../research/0004-yaml-and-mcp-sdk.md).
 - **Integraciones externas** (Graphify): se fija la versión de esquema soportada; ante una versión desconocida, error explícito.
 - **SO:** Windows es de primera clase; las capacidades que dependen del SO (G4) se detectan e informan en tiempo de ejecución.
 
@@ -370,7 +370,7 @@ Interfaz gráfica; sincronización en la nube; multiusuario en tiempo real; extr
 | Decisión | Afecta a | Hipótesis de trabajo usada |
 |---|---|---|
 | D2 Guardian | FR-50x, §8 | G1+G2 en el MVP; G4 en P3 |
-| D3 Python | NFR-07 | 3.12–3.14 con `uv` |
+| ~~D3 Python~~ ✅ aprobada el 2026-12-22 | NFR-07 | 3.12–3.15 con `uv` |
 | ~~D4 Git en este repositorio~~ ✅ aprobada e inicializada el 2026-12-22 | FR-603, Regla 3 | — |
 | D5 Graphify | FR-105 | Importador |
 | D6 Plugins | §9, FR-80x | Fuera de proceso para terceros; evaluar "plugin = servidor MCP" |
@@ -380,5 +380,5 @@ Interfaz gráfica; sincronización en la nube; multiusuario en tiempo real; extr
 
 1. ~~Lista y payloads de los eventos de hooks de Claude Code y Codex (FR-903, FR-904).~~ ✅ Verificado el 2026-12-22 → [informe 0002](../research/0002-agent-hook-events.md). Quedan abiertos: las versiones mínimas soportadas de cada agente, la gramática de `apply_patch` y pruebas reales de `PreCompact`/`ConfigChange` y de la latencia en Windows.
 2. ~~Campos de la especificación de Agent Skills y rutas de instalación por agente (FR-801).~~ ✅ Verificado el 2026-12-22 → [informe 0003](../research/0003-agent-skills.md). Quedan abiertos: las rutas en Windows, si Claude Code lee `.agents/skills`, la seguridad de los scripts en Codex (no documentada) y el contenido del directorio `skills/` del repositorio.
-3. Evaluación de la biblioteca YAML (§7.3) y del SDK de MCP (versiones, licencias, CVE).
+3. ~~Evaluación de la biblioteca YAML (§7.3) y del SDK de MCP (versiones, licencias, CVE).~~ ✅ Verificado el 2026-12-22 → [informe 0004](../research/0004-yaml-and-mcp-sdk.md). Quedan abiertos: los rangos de 7 avisos de `mcp` (ninguno afecta a stdio según su título), comprobar que `anchor-mcp` no abre conexiones de red, tests del cargador YAML restringido y la revisión del resto de dependencias del stack.
 4. Contenido actual de `src/`, `skills/` y `venv/` del repositorio, para no contradecir trabajo previo.
