@@ -8,17 +8,13 @@ disable-model-invocation: true
 
 Follow these steps in order. Keep the user informed in short sentences.
 
-## 1. Check that the CLI is installed
+## 1. Check that ANCHOR runs
 
-Run `anchor --version`.
+Run `anchor --version`. The plugin provides the `anchor` command itself; the first run downloads it, which takes a few seconds.
 
-If the command is not found, stop. Tell the user that ANCHOR's command-line tool must be installed once with:
+If it fails because **uv** is missing, stop. Tell the user that ANCHOR needs [uv](https://docs.astral.sh/uv/) (one install, from that page) and that they should restart the session afterwards. Do not install anything yourself.
 
-```
-uv tool install git+https://github.com/ivnovomi/anchor-aitoolz
-```
-
-Explain that it requires [uv](https://docs.astral.sh/uv/) and that they need to restart the session afterwards. Do not install it yourself.
+If it fails for another reason, show the error to the user and stop.
 
 ## 2. Create the project memory
 

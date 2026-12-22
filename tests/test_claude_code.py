@@ -1,7 +1,9 @@
 """Pruebas del adaptador de Claude Code y de los archivos del plugin."""
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -141,13 +143,48 @@ def test_plugin_manifest_and_marketplace() -> None:
     assert (REPO / entry["source"]).resolve() == PLUGIN
 
 
-def test_hook_uses_exec_form_with_our_command() -> None:
+def test_hook_runs_the_plugin_launcher() -> None:
     hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
     [group] = hooks["SessionStart"]
     [hook] = group["hooks"]
 
     assert "matcher" not in group  # todas las fuentes: startup, resume, clear, compact
-    assert (hook["type"], hook["command"], hook["args"]) == ("command", "anchor", ["hook", "claude-code", "session-start"])
+    assert hook["command"] == '"${CLAUDE_PLUGIN_ROOT}/bin/anchor" hook claude-code session-start'
+    assert hook["shell"] == "bash"
+
+
+def test_cli_version_is_a_full_commit_sha() -> None:
+    assert re.fullmatch(r"[0-9a-f]{40}", (PLUGIN / "cli-version").read_text(encoding="utf-8").strip())
+
+
+SH = shutil.which("sh")
+
+
+def run_launcher(tmp_path: Path, path_dirs: list[Path], *args: str) -> subprocess.CompletedProcess[str]:
+    env = {**os.environ, "PATH": os.pathsep.join(str(d) for d in path_dirs), "CLAUDE_PLUGIN_DATA": str(tmp_path / "data")}
+    return subprocess.run([SH, str(PLUGIN / "bin" / "anchor"), *args], env=env, capture_output=True, text=True, check=False)
+
+
+@pytest.mark.skipif(SH is None or os.name == "nt", reason="needs a POSIX sh with a POSIX PATH")
+def test_launcher_prefers_an_installed_anchor(tmp_path: Path) -> None:
+    installed = tmp_path / "installed"
+    installed.mkdir()
+    fake = installed / "anchor"
+    fake.write_text("#!/bin/sh\necho installed \"$@\"\n", encoding="utf-8")
+    fake.chmod(0o755)
+
+    result = run_launcher(tmp_path, [PLUGIN / "bin", installed, Path("/usr/bin"), Path("/bin")], "--version")
+
+    assert result.stdout.strip() == "installed --version"
+
+
+@pytest.mark.skipif(SH is None or os.name == "nt", reason="needs a POSIX sh with a POSIX PATH")
+def test_launcher_without_uv_tells_the_agent_instead_of_failing(tmp_path: Path) -> None:
+    result = run_launcher(tmp_path, [PLUGIN / "bin", Path("/usr/bin"), Path("/bin")], "hook", "claude-code", "session-start")
+
+    if shutil.which("uvx", path="/usr/bin:/bin"):
+        pytest.skip("uvx is installed system-wide here")
+    assert result.returncode == 0 and "needs uv" in result.stdout
 
 
 @pytest.mark.parametrize("skill", sorted(p.name for p in (PLUGIN / "skills").iterdir()))

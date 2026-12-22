@@ -4,20 +4,18 @@ Every session starts with your project's decisions, open tasks and recent change
 
 ## Install
 
-1. Install the ANCHOR command-line tool once. It needs [uv](https://docs.astral.sh/uv/):
+The only requirement is [uv](https://docs.astral.sh/uv/).
 
-   ```
-   uv tool install git+https://github.com/ivnovomi/anchor-aitoolz
-   ```
-
-2. In Claude Code, add the marketplace and install the plugin:
+1. In Claude Code, add the marketplace and install the plugin:
 
    ```
    /plugin marketplace add ivnovomi/anchor-aitoolz
    /plugin install anchor@anchor-aitoolz
    ```
 
-3. Open a project and run `/anchor:start`.
+2. Open a project and run `/anchor:start`.
+
+That's it. The plugin brings its own `anchor` command (`bin/`): it uses ANCHOR if you already installed it (`uv tool install git+https://github.com/ivnovomi/anchor-aitoolz`), and otherwise runs the exact version pinned in [`cli-version`](cli-version) with `uvx`. The first run downloads it, in about 5 seconds; after that it works offline. Nothing is installed system-wide and your repository is not touched.
 
 ## What it adds
 
@@ -33,6 +31,7 @@ Every session starts with your project's decisions, open tasks and recent change
 
 - There is no MCP server yet: the agent uses the `anchor` command.
 - There is no file protection yet: Guardian is on the roadmap.
+- On Windows the hook runs through Git Bash, which Claude Code normally uses already.
 - ANCHOR's hooks are cooperative. They give the agent the right context, but they cannot force it to follow that context.
 
 The hook runs `anchor` with the permissions of your user, like any other plugin. Review [`hooks/hooks.json`](hooks/hooks.json) before installing.

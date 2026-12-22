@@ -6,9 +6,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "anchor",
-            "args": ["hook", "claude-code", "session-start"],
-            "timeout": 30
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/anchor\" hook claude-code session-start",
+            "shell": "bash",
+            "timeout": 60
           }
         ]
       }

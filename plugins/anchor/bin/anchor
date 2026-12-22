@@ -1,0 +1,67 @@
+#!/usr/bin/env sh
+# ANCHOR launcher for the Claude Code plugin.
+#
+# Claude Code adds this folder to PATH while the plugin is enabled, so
+# `anchor ...` works in the agent's shell and in the plugin's hook with no
+# manual install:
+#
+# 1. If ANCHOR is already installed (for example with `uv tool install`),
+#    that copy is used.
+# 2. Otherwise uvx runs the exact ANCHOR commit pinned in ../cli-version.
+#    The first run downloads it into uv's cache, about 5 seconds. Later runs
+#    work offline, in about 1.5 seconds.
+#
+# Nothing is installed system-wide, nothing is added to your PATH, and your
+# repository is not touched. The only requirement is uv.
+
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+plugin_root=$(dirname "$here")
+repo_url="https://github.com/ivnovomi/anchor-aitoolz"
+
+# 1. An installed anchor elsewhere on PATH, never this launcher itself.
+old_ifs=$IFS
+IFS=:
+# Plain string comparison: a `cd` per PATH entry costs seconds on Windows.
+for dir in $PATH; do
+  [ -z "$dir" ] && continue
+  [ "${dir%/}" = "$here" ] && continue
+  for candidate in "$dir/anchor.exe" "$dir/anchor"; do
+    if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+      IFS=$old_ifs
+      exec "$candidate" "$@"
+    fi
+  done
+done
+IFS=$old_ifs
+
+# 2. Without an installed copy, use uvx.
+if ! command -v uvx >/dev/null 2>&1; then
+  message="ANCHOR needs uv to run (https://docs.astral.sh/uv/). Ask the user to install uv, then restart the session."
+  if [ "${1:-}" = "hook" ]; then
+    # A hook's plain stdout goes into the agent's context: tell it, don't fail.
+    echo "$message"
+    exit 0
+  fi
+  echo "anchor: $message" >&2
+  exit 127
+fi
+
+ref=$(tr -d ' \r\n' < "$plugin_root/cli-version")
+source="git+$repo_url@$ref"
+data_dir="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/anchor-plugin}"
+marker="$data_dir/cli-ready-$ref"
+
+if [ ! -f "$marker" ]; then
+  # First run of this version: download it once (needs the network).
+  if uvx --from "$source" anchor --version >/dev/null 2>&1; then
+    mkdir -p "$data_dir" && : > "$marker"
+  else
+    message="ANCHOR could not be downloaded ($source). Check the network connection; it is needed only the first time."
+    if [ "${1:-}" = "hook" ]; then echo "$message"; exit 0; fi
+    echo "anchor: $message" >&2
+    exit 1
+  fi
+fi
+
+exec uvx --offline --from "$source" anchor "$@"
