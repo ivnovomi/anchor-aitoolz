@@ -17,6 +17,15 @@ ANCHOR es una infraestructura local que preserva, relaciona, protege y entrega e
 3. registrar lo que descubra o decida sin sobrescribir el conocimiento establecido;
 4. recibir la denegación de operaciones destructivas sobre recursos protegidos, con un informe honesto del nivel real de protección.
 
+**Objetivo de experiencia** (aprobado por el usuario el 2026-12-22): **instalar y escribir `/anchor`, sin ningún comando de consola obligatorio.**
+
+- Se instala una vez (un plugin del agente).
+- En un proyecto nuevo se activa desde el chat.
+- A partir de ahí, cada sesión empieza con el resumen sin que nadie lo pida, también tras cada compactación.
+- El día a día (consultar, proponer, revisar, aceptar) ocurre en la conversación.
+
+El CLI sigue siendo la interfaz completa para humanos avanzados, scripts e integración continua, pero ningún flujo básico lo exige. Ver FR-908 y el [informe 0005](../research/0005-claude-code-plugins.md).
+
 ## 2. Actores
 
 | Actor | Descripción | Confianza |
@@ -138,6 +147,7 @@ ANCHOR es una infraestructura local que preserva, relaciona, protege y entrega e
 | FR-904 | Adaptador de Codex: sección generada en AGENTS.md, MCP y hooks (`SessionStart`, `PreToolUse`, `PostToolUse`, `Pre/PostCompact`, `Stop`, `SessionEnd`). **Nunca emite `ask`** (Codex lo ignora y ejecuta la herramienta); `require_approval` se traduce a `deny` con un motivo accionable. Inyección en ≤~2 500 tokens. Extrae las rutas de `apply_patch` a partir del texto del parche. Requiere que el proyecto sea de confianza y que el hook esté aprobado (confianza por hash). | P2 |
 | FR-906 | **Latido de hooks:** si una sesión usa las herramientas MCP de ANCHOR sin un `session.started` emitido por un hook, `recover` y `guard status` avisan de que los hooks no están activos. | MVP |
 | FR-907 | Punto de entrada único `anchor hook <agente> <evento>` (stdin JSON → evento normalizado → respuesta en el contrato del agente). Objetivo de latencia de `PreToolUse`: p95 < 150 ms (se medirá). | MVP |
+| FR-908 | **Distribución como plugin** ([informe 0005](../research/0005-claude-code-plugins.md)).<br>• **Contenido:** el adaptador de Claude Code se entrega como plugin con skills, `hooks/hooks.json` y `.mcp.json`, instalable con `/plugin install`.<br>• **Skills con verbo:** `/anchor:start` (inicializa, lee README, docs e historial de Git y **propone** las decisiones encontradas), `/anchor:status`, `/anchor:review` (aceptar o rechazar desde el chat) y `/anchor:recover`. Claude Code no admite `/anchor` a secas dentro de un plugin; el autocompletado de `/anchor` muestra todas.<br>• **Invocación por el modelo:** las skills también responden a lenguaje natural ("activa ANCHOR").<br>• **Sin efectos al instalar:** instalar no crea ni modifica nada en el repositorio. En un proyecto sin `.anchor/`, `SessionStart` solo inyecta una línea que invita a `/anchor:start`.<br>• **Arranque:** los hooks y el servidor MCP se ejecutan con `uvx`, y el único requisito es `uv` [NV: latencia en frío].<br>• **Codex:** paquete equivalente, P2. | MVP |
 | FR-905 | Los adaptadores son **reversibles**: `anchor adapter remove <agente>` deshace exactamente lo que instaló (sección delimitada por marcadores). | MVP |
 
 ## 5. Requisitos no funcionales
@@ -382,4 +392,5 @@ Interfaz gráfica; sincronización en la nube; multiusuario en tiempo real; extr
 1. ~~Lista y payloads de los eventos de hooks de Claude Code y Codex (FR-903, FR-904).~~ ✅ Verificado el 2026-12-22 → [informe 0002](../research/0002-agent-hook-events.md). Quedan abiertos: las versiones mínimas soportadas de cada agente, la gramática de `apply_patch` y pruebas reales de `PreCompact`/`ConfigChange` y de la latencia en Windows.
 2. ~~Campos de la especificación de Agent Skills y rutas de instalación por agente (FR-801).~~ ✅ Verificado el 2026-12-22 → [informe 0003](../research/0003-agent-skills.md). Quedan abiertos: las rutas en Windows, si Claude Code lee `.agents/skills`, la seguridad de los scripts en Codex (no documentada) y el contenido del directorio `skills/` del repositorio.
 3. ~~Evaluación de la biblioteca YAML (§7.3) y del SDK de MCP (versiones, licencias, CVE).~~ ✅ Verificado el 2026-12-22 → [informe 0004](../research/0004-yaml-and-mcp-sdk.md). Quedan abiertos: los rangos de 7 avisos de `mcp` (ninguno afecta a stdio según su título), comprobar que `anchor-mcp` no abre conexiones de red, tests del cargador YAML restringido y la revisión del resto de dependencias del stack.
-4. Contenido actual de `src/`, `skills/` y `venv/` del repositorio, para no contradecir trabajo previo.
+4. ~~Formato de los plugins de Claude Code (FR-908).~~ ✅ Verificado el 2026-12-22 → [informe 0005](../research/0005-claude-code-plugins.md). Quedan abiertos: la latencia en frío de `uvx` en un hook, las versiones mínimas, si una skill de usuario `/anchor` puede convivir con el plugin y el formato equivalente en Codex.
+5. Contenido actual de `src/`, `skills/` y `venv/` del repositorio, para no contradecir trabajo previo.

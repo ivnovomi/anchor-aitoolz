@@ -1,0 +1,3 @@
+# Configuración de ANCHOR para este proyecto.
+# Este archivo se versiona en Git junto con records/.
+schema_version = 1
