@@ -118,3 +118,14 @@ def test_event_log_reports_bad_lines(tmp_path: Path) -> None:
 
     assert events == []
     assert [b.line for b in bad] == [1, 2]
+
+
+def test_writes_keep_an_existing_index_fresh(service: RecordService) -> None:
+    service.propose(record_type="task.item", title="sin índice todavía")
+    assert not service.index.path.exists()  # no se crea solo
+
+    service.index.sync()
+    record = service.propose(record_type="memory.decision", title="Usar zanahorias")
+
+    assert service.index.status().fresh
+    assert [h.id for h in service.index.search("zanahorias").hits] == [str(record.id)]

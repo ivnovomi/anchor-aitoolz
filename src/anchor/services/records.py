@@ -19,6 +19,7 @@ from anchor.domain import lifecycle
 from anchor.domain.event import Event, EventKind
 from anchor.domain.ids import IdKind, RecordId
 from anchor.domain.record import Record, Status, expected_kind
+from anchor.index.sqlite_index import RecordIndex
 from anchor.store.event_log import EventLog, content_hash
 from anchor.store.record_store import RecordStore, read_record_text
 from anchor.store.records import RecordFormatError, describe_validation_error, dump_record, parse_record
@@ -47,6 +48,7 @@ class RecordService:
     def __init__(self, root: Path, session: Session, clock: Callable[[], datetime] | None = None) -> None:
         self.store = RecordStore(root)
         self.events = EventLog(root)
+        self.index = RecordIndex(root)
         self.session = session
         self._clock = clock or (lambda: datetime.now(UTC))
 
@@ -156,6 +158,9 @@ class RecordService:
                 kind=kind, actor=self.session.actor, session=self.session.id, subject=after.id, data=data, now=now
             )
             self.events.append(event)
+        # El índice es una caché: si existe, se mantiene al día (solo lee lo que cambió).
+        if self.index.path.exists():
+            self.index.sync()
 
     def _now(self) -> datetime:
         return self._clock()

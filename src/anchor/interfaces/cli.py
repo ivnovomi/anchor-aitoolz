@@ -9,6 +9,8 @@ Comandos:
     anchor supersede VIEJO NUEVO [--reason TEXTO]
     anchor list [--status S] [--type T] [--json]   (anchor review = solo propuestas)
     anchor log [--limit N] [--json]   historial de eventos
+    anchor query TEXTO [--all] [--type T] [--json]   búsqueda de texto completo
+    anchor index rebuild|status       índice derivado en .anchor/cache/
 
 Los comandos que trabajan sobre un proyecto lo buscan desde la carpeta actual
 hacia arriba (o desde --project). El actor sale de --actor, de la variable
@@ -35,7 +37,9 @@ from anchor import __version__
 from anchor.domain.record import Record
 from anchor.domain.ids import InvalidIdError, RecordId
 from anchor.domain.lifecycle import TransitionError
+from anchor.domain.integrity import Issue, Severity
 from anchor.domain.record import ACTOR_PATTERN, Status
+from anchor.index.sqlite_index import RecordIndex
 from anchor.services.records import RecordNotFoundError, RecordService, Session
 from anchor.store.doctor import Finding, run_doctor
 from anchor.store.event_log import EventLog
@@ -118,6 +122,23 @@ def _build_parser() -> argparse.ArgumentParser:
         listing.add_argument("--json", action="store_true", help="machine-readable output")
         listing.set_defaults(handler=_cmd_list, review=name == "review")
 
+    query = commands.add_parser("query", parents=[in_project], help="full-text search over records")
+    query.add_argument("text", nargs="+", metavar="TEXT")
+    query.add_argument("--all", action="store_true", help="include superseded, rejected and archived records")
+    query.add_argument("--status", choices=[str(s) for s in Status], help="only this status")
+    query.add_argument("--type", dest="record_type", help="type or family, e.g. memory")
+    query.add_argument("--limit", type=int, default=10)
+    query.add_argument("--json", action="store_true", help="machine-readable output")
+    query.set_defaults(handler=_cmd_query)
+
+    index = commands.add_parser("index", help="manage the derived search index")
+    index_commands = index.add_subparsers(dest="index_command", required=True, metavar="ACTION")
+    for name, help_text in [("rebuild", "delete the index and build it from the files"),
+                            ("status", "compare the index with the files, without changing it")]:
+        action = index_commands.add_parser(name, parents=[in_project], help=help_text)
+        action.add_argument("--json", action="store_true", help="machine-readable output")
+        action.set_defaults(handler=_cmd_index, action=name)
+
     log = commands.add_parser("log", parents=[in_project], help="show the event history")
     log.add_argument("--limit", type=int, default=20)
     log.add_argument("--json", action="store_true", help="machine-readable output")
@@ -171,6 +192,12 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         return EXIT_INVALID
 
     report = run_doctor(root)
+    index_status = RecordIndex(root).status()
+    if index_status.exists and not index_status.fresh:
+        changes = (f"{len(index_status.new)} new, {len(index_status.modified)} modified, "
+                   f"{len(index_status.deleted)} deleted")
+        message = f"search index is out of date ({changes}); `anchor query` or `anchor index rebuild` updates it"
+        report.findings.append(Finding(Issue(Severity.WARNING, "stale-index", message), RecordIndex(root).path))
 
     def where(path: Path | None) -> str | None:
         return path.relative_to(root).as_posix() if path else None
@@ -344,6 +371,67 @@ def _cmd_log(args: argparse.Namespace) -> int:
         for line in bad:
             print(f"anchor: unreadable event {line.path.name}:{line.line}: {line.problem}", file=sys.stderr)
         return EXIT_INVALID if bad else EXIT_OK
+    return _run(action)
+
+
+def _cmd_query(args: argparse.Namespace) -> int:
+    def action() -> int:
+        index = RecordIndex(_project_root(args))
+        index.sync()  # el índice es una caché: se pone al día antes de buscar
+        if args.status:
+            statuses: tuple[str, ...] | None = (args.status,)
+        else:
+            statuses = None if args.all else ("proposed", "active")
+        result = index.search(" ".join(args.text), statuses=statuses, record_type=args.record_type, limit=args.limit)
+        hits = result.hits
+        if args.json:
+            rows = [
+                {"id": h.id, "status": h.status, "type": h.type, "title": h.title,
+                 "importance": h.importance, "path": h.path, "snippet": h.snippet, "score": round(h.score, 4)}
+                for h in hits
+            ]
+            print(json.dumps({"schema": "anchor.query/1", "query": " ".join(args.text),
+                              "all_words": result.all_words, "hits": rows},
+                             indent=2, ensure_ascii=False))
+        elif not hits:
+            print("No matches." + ("" if args.all else " (use --all to include superseded and archived records)"))
+        else:
+            if not result.all_words:
+                print("No record has all the words; showing records with some of them.\n")
+            for h in hits:
+                print(f"{h.id}  {h.status:<10}  {h.title}")
+                if "[" in h.snippet:  # la coincidencia está en el cuerpo
+                    print(f"    {' '.join(h.snippet.split())}")
+        return EXIT_OK
+    return _run(action)
+
+
+def _cmd_index(args: argparse.Namespace) -> int:
+    def action() -> int:
+        index = RecordIndex(_project_root(args))
+        if args.action == "rebuild":
+            report = index.rebuild()
+            payload = {"schema": "anchor.index/1", "action": "rebuild", "indexed": report.added,
+                       "invalid": report.invalid}
+            text = f"Index rebuilt: {report.added} files ({report.invalid} invalid, not searchable)."
+            code = EXIT_OK
+        else:
+            status = index.status()
+            payload = {"schema": "anchor.index/1", "action": "status", "exists": status.exists,
+                       "fresh": status.fresh, "new": status.new, "modified": status.modified,
+                       "deleted": status.deleted}
+            if not status.exists:
+                text = "No index yet: `anchor query` or `anchor index rebuild` creates it."
+            elif status.fresh:
+                text = "Index is up to date."
+            else:
+                lines = [f"{label:<9}{path}" for label, paths in
+                         (("new", status.new), ("modified", status.modified), ("deleted", status.deleted))
+                         for path in paths]
+                text = "Index is out of date:\n  " + "\n  ".join(lines)
+            code = EXIT_OK if status.fresh or not status.exists else EXIT_INVALID
+        print(json.dumps(payload, indent=2, ensure_ascii=False) if args.json else text)
+        return code
     return _run(action)
 
 
