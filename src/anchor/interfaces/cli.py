@@ -4,8 +4,10 @@ Comandos:
     anchor --version
     anchor check RUTA... [--json]   valida archivos de registro o carpetas
     anchor show ARCHIVO [--json]    muestra un registro
+    anchor fmt RUTA... [--check]    reescribe registros en su forma canónica
 
-Códigos de salida: 0 todo bien, 1 hay registros inválidos, 2 mal uso.
+Códigos de salida: 0 todo bien, 1 hay registros inválidos (o sin formatear
+con --check), 2 mal uso.
 """
 
 import argparse
@@ -16,7 +18,8 @@ from pathlib import Path
 
 from anchor import __version__
 from anchor.domain.record import Record
-from anchor.store.records import RecordFormatError, parse_record
+from anchor.store.files import write_text_atomic
+from anchor.store.records import RecordFormatError, dump_record, parse_record
 
 EXIT_OK = 0
 EXIT_INVALID = 1
@@ -52,6 +55,11 @@ def _build_parser() -> argparse.ArgumentParser:
     show.add_argument("path", type=Path, metavar="FILE")
     show.add_argument("--json", action="store_true", help="machine-readable output")
     show.set_defaults(handler=_cmd_show)
+
+    fmt = commands.add_parser("fmt", help="rewrite records in canonical form")
+    fmt.add_argument("paths", nargs="+", type=Path, metavar="PATH")
+    fmt.add_argument("--check", action="store_true", help="only report, do not write")
+    fmt.set_defaults(handler=_cmd_fmt)
 
     return parser
 
@@ -126,13 +134,52 @@ def _check_file(path: Path) -> CheckResult:
 
 def _read_record(path: Path) -> Record:
     """Lee y valida un archivo. Los errores de lectura también son `RecordFormatError`."""
+    return parse_record(_read_text(path))
+
+
+def _read_text(path: Path) -> str:
     try:
-        text = path.read_text(encoding="utf-8")
+        with path.open(encoding="utf-8", newline="") as file:  # sin traducir \r\n
+            return file.read()
     except UnicodeDecodeError:
         raise RecordFormatError(["file is not valid UTF-8"]) from None
     except OSError as error:
         raise RecordFormatError([f"cannot read file: {error.strerror}"]) from None
-    return parse_record(text)
+
+
+# --- fmt ---------------------------------------------------------------------
+
+
+def _cmd_fmt(args: argparse.Namespace) -> int:
+    files = _collect_files(args.paths)
+    if files is None:
+        return EXIT_USAGE
+
+    changed = failed = 0
+    for path in files:
+        try:
+            original = _read_text(path)
+            canonical = dump_record(parse_record(original))
+        except RecordFormatError as error:
+            failed += 1
+            print(f"FAIL  {path.as_posix()}")
+            for problem in error.problems:
+                print(f"        - {problem}")
+            continue
+
+        if canonical == original:
+            continue
+        changed += 1
+        if args.check:
+            print(f"would reformat  {path.as_posix()}")
+        else:
+            write_text_atomic(path, canonical)
+            print(f"reformatted     {path.as_posix()}")
+
+    verb = "would be reformatted" if args.check else "reformatted"
+    unchanged = len(files) - changed - failed
+    print(f"\n{changed} {verb}, {unchanged} unchanged, {failed} invalid")
+    return EXIT_INVALID if failed or (args.check and changed) else EXIT_OK
 
 
 # --- show --------------------------------------------------------------------

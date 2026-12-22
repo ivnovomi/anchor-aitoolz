@@ -1,10 +1,11 @@
-"""Lectura de registros: texto del archivo → `Record` validado."""
+"""Lectura y escritura de registros: texto del archivo ↔ `Record` validado."""
 
 from pydantic import ValidationError
 
 from anchor.domain.record import Record
 from anchor.store.frontmatter import FrontmatterError, split_frontmatter
 from anchor.store.safe_yaml import YamlSubsetError, load_mapping
+from anchor.store.yaml_writer import dump_mapping
 
 
 class RecordFormatError(ValueError):
@@ -42,3 +43,14 @@ def _describe(error: ValidationError) -> list[str]:
         location = ".".join(str(part) for part in problem["loc"]) or "record"
         problems.append(f"{location}: {problem['msg']}")
     return problems
+
+
+def dump_record(record: Record) -> str:
+    """Texto canónico del archivo de un registro.
+
+    Se escriben todos los campos, en el orden del modelo, para que dos
+    escrituras del mismo registro sean idénticas byte a byte. El cuerpo va
+    tal cual tras el frontmatter.
+    """
+    data = record.model_dump(mode="json", by_alias=True, exclude={"body"})
+    return f"---\n{dump_mapping(data)}---\n{record.body}"

@@ -103,3 +103,42 @@ def test_no_command_prints_usage(capsys: pytest.CaptureFixture[str]) -> None:
 
     assert code == EXIT_USAGE
     assert "usage:" in err
+
+
+# --- fmt ---------------------------------------------------------------------
+
+
+def test_fmt_check_reports_without_writing(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    target = tmp_path / DECISION.name
+    target.write_bytes(DECISION.read_bytes())
+    before = target.read_bytes()
+
+    code, out, _ = run(capsys, "fmt", "--check", str(tmp_path))
+
+    assert code == EXIT_INVALID
+    assert "would reformat" in out
+    assert target.read_bytes() == before
+
+
+def test_fmt_rewrites_and_then_is_stable(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    target = tmp_path / DECISION.name
+    target.write_bytes(DECISION.read_bytes().replace(b"\n", b"\r\n"))  # como lo guardaría Windows
+
+    code, out, _ = run(capsys, "fmt", str(tmp_path))
+
+    assert code == EXIT_OK
+    assert "1 reformatted" in out
+    assert b"\r\n" not in target.read_bytes()
+    assert "session: null" in target.read_text(encoding="utf-8")
+
+    code, out, _ = run(capsys, "fmt", "--check", str(tmp_path))
+    assert code == EXIT_OK
+    assert "0 would be reformatted, 1 unchanged" in out
+
+
+def test_fmt_skips_invalid_records(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(capsys, "fmt", "--check", str(EXAMPLES / "invalid"))
+
+    assert code == EXIT_INVALID
+    assert out.count("FAIL") == 2  # el del nombre de archivo es válido para fmt
+    assert "3 invalid" not in out

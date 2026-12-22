@@ -240,6 +240,7 @@ La fuente de verdad del conocimiento es texto plano en `.anchor/`…
 **Reglas:**
 - El nombre del archivo es igual a `id`; mover o renombrar un registro es un error de `doctor`.
 - `content_hash` no se guarda en el archivo: lo calcula el índice.
+- **Forma canónica** (decidido el 2026-12-22): al escribir, ANCHOR incluye **todos** los campos del modelo en su orden, también los que tienen el valor por defecto (`null`, `[]`). Los archivos escritos a mano pueden omitir los opcionales; `anchor fmt` los completa.
 - **Subconjunto YAML restringido** (escalares, listas, mapas; sin anclas, etiquetas ni tipos personalizados), leído con un cargador propio sobre `BaseLoader` de **PyYAML `>=6.0.5,<7`** (todo escalar es texto; se rechazan alias, etiquetas, claves `<<`, claves duplicadas y documentos múltiples; tamaño y profundidad limitados; Pydantic convierte los tipos) y escrito por un serializador propio y determinista (orden de claves fijo) para que los diffs sean mínimos. Ver [informe 0004](../research/0004-yaml-and-mcp-sdk.md).
 
 ### 7.4 Ciclo de vida

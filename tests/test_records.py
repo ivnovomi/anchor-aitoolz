@@ -3,11 +3,13 @@
 from datetime import UTC, datetime
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from anchor.domain.ids import IdKind, RecordId
 from anchor.domain.record import Status, Verification, expected_kind
-from anchor.store.records import RecordFormatError, parse_record
+from anchor.store.records import RecordFormatError, dump_record, parse_record
 
 DEC_ID = "dec_01JFX8Q2W3E4R5T6Y7V8J9K0P1"
 SES_ID = "ses_01JFX8Q2W3E4R5T6Y7V8J9K0P2"
@@ -203,3 +205,48 @@ def test_error_lists_every_problem() -> None:
 )
 def test_expected_kind(record_type: str, kind: IdKind) -> None:
     assert expected_kind(record_type) is kind
+
+
+# --- Escritura --------------------------------------------------------------
+
+
+def test_dump_then_parse_gives_same_record() -> None:
+    record = parse_record(VALID_RECORD)
+
+    assert parse_record(dump_record(record)) == record
+
+
+def test_dump_is_canonical() -> None:
+    """Dos registros iguales escritos de forma distinta dan el mismo texto."""
+    reordered = VALID_RECORD.replace("status: active\n", "").replace(
+        "importance: 5\n", "importance: 5\nstatus: 'active'\n"
+    )
+
+    assert dump_record(parse_record(reordered)) == dump_record(parse_record(VALID_RECORD))
+
+
+def test_dump_writes_every_field_in_model_order() -> None:
+    text = dump_record(parse_record(VALID_RECORD))
+
+    keys = [line.split(":")[0] for line in text.split("---")[1].strip().split("\n")]
+    top_level = [k for k in keys if not k.startswith(" ")]
+    assert top_level == [
+        "schema", "id", "type", "title", "status", "verification", "confidence",
+        "importance", "category", "scope", "provenance", "valid_from", "valid_to",
+        "created_at", "updated_at", "supersedes", "superseded_by", "links",
+    ]
+
+
+# Títulos: texto imprimible. Cuerpos: cualquier texto salvo "\r", porque al
+# leer se normaliza CRLF a LF (frontmatter.py) y no volvería igual.
+printable = st.text(st.characters(codec="utf-8", exclude_categories=["Cs", "Cc"]), min_size=1, max_size=50)
+
+
+bodies = st.text(st.characters(codec="utf-8", exclude_categories=["Cs"], exclude_characters="\r"))
+
+
+@given(title=printable.filter(lambda t: len(t) <= 200), body=bodies)
+def test_any_title_and_body_survive_a_roundtrip(title: str, body: str) -> None:
+    record = parse_record(VALID_RECORD).model_copy(update={"title": title, "body": body})
+
+    assert parse_record(dump_record(record)) == record
