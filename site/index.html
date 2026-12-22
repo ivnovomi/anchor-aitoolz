@@ -6,29 +6,30 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>ANCHOR · Agents change. The project holds.</title>
-<meta name="description" content="Local-first continuity for AI coding agents. ANCHOR keeps your project's decisions, tasks and research as plain text in Git, so every session starts from the truth.">
+<meta name="description" content="ANCHOR gives your project a memory of its own. Decisions, tasks and research live as plain files in your repository, so every session with any AI coding agent starts from what matters. Local-first, open source, in alpha.">
 <link rel="canonical" href="https://ivnovomi.github.io/anchor-aitoolz/">
 <link rel="alternate" hreflang="en" href="https://ivnovomi.github.io/anchor-aitoolz/">
 <link rel="alternate" hreflang="es" href="https://ivnovomi.github.io/anchor-aitoolz/es/">
 <link rel="alternate" hreflang="x-default" href="https://ivnovomi.github.io/anchor-aitoolz/">
-<meta name="theme-color" content="#07131F">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#FAF8F4">
+<meta name="color-scheme" content="light">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon-180.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ANCHOR">
 <meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="es_ES">
 <meta property="og:title" content="ANCHOR · Agents change. The project holds.">
-<meta property="og:description" content="Local-first continuity infrastructure for AI coding agents. Plain text, Git, any vendor. Early access, v0.1.0.">
+<meta property="og:description" content="Local-first continuity for AI coding agents. Your project's knowledge as plain files in Git, with you in charge. Open source, in alpha.">
 <meta property="og:url" content="https://ivnovomi.github.io/anchor-aitoolz/">
 <meta property="og:image" content="https://ivnovomi.github.io/anchor-aitoolz/assets/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="ANCHOR logo with the tagline: Your project's memory, anchored.">
+<meta property="og:image:alt" content="The ANCHOR logo with the tagline: Agents change. The project holds.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="ANCHOR · Agents change. The project holds.">
-<meta name="twitter:description" content="Local-first continuity for AI coding agents. Plain text in Git, any vendor, human in charge.">
+<meta name="twitter:description" content="Local-first continuity for AI coding agents. Plain files in Git, any agent, you in charge.">
 <meta name="twitter:image" content="https://ivnovomi.github.io/anchor-aitoolz/assets/img/og.jpg">
 <link rel="preload" href="assets/fonts/archivo-vf.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/site.css">
@@ -42,19 +43,20 @@
 
 <header class="nav">
   <div class="wrap nav-inner">
-    <a class="brand" href="./" aria-label="ANCHOR, home"><img src="assets/img/anchor-lockup-horizontal-dark.svg" alt="ANCHOR" width="190" height="34"></a>
-    <nav aria-label="Main">
+    <a class="brand" href="./" aria-label="ANCHOR, home"><img src="assets/img/anchor-lockup-horizontal-light.svg" alt="ANCHOR" width="152" height="27"></a>
+    <nav class="nav-menu" id="nav-menu" aria-label="Main">
       <ul class="nav-links">
+        <li><a href="#problem">Why ANCHOR</a></li>
         <li><a href="#how">How it works</a></li>
-        <li><a href="#text">Plain text</a></li>
-        <li><a href="#features">Today</a></li>
-        <li><a href="#roadmap">Roadmap</a></li>
-        <li><a href="#install">Install</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#status">Status</a></li>
+        <li><a href="#start">Get started</a></li>
       </ul>
     </nav>
     <div class="nav-actions">
-      <a class="lang" href="es/" hreflang="es" lang="es"><b>EN</b> / ES<span class="sr-only"> · Leer en español</span></a>
-      <a class="btn btn-ghost btn-sm" data-repo href="https://github.com/ivnovomi/anchor-aitoolz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg><span class="label-text">Star</span><span class="star-count" data-stars hidden></span></a>
+      <a class="lang" href="es/" hreflang="es" lang="es"><span aria-hidden="true">ES</span><span class="sr-only">Leer en español</span></a>
+      <a class="btn btn-quiet btn-sm" data-repo href="https://github.com/ivnovomi/anchor-aitoolz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg><span>GitHub</span><span class="star-count" data-stars hidden></span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-menu" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="i-open"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="i-close"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span class="sr-only">Menu</span></button>
     </div>
   </div>
 </header>
@@ -63,301 +65,204 @@
 
 <!-- ============ HERO ============ -->
 <section class="hero" aria-labelledby="hero-title">
-  <div class="hero-bg" aria-hidden="true"><img class="contours" src="assets/img/contours.svg" alt="" width="2400" height="1400" fetchpriority="low"></div>
-  <div class="wrap">
-    <div class="hero-frame">
-      <div class="neatline" aria-hidden="true"></div>
-      <span class="coord tl" aria-hidden="true">Chart Nº <span data-version>0.1.0</span></span>
-      <span class="coord tr" aria-hidden="true">Local · Offline · Git</span>
-      <span class="coord bl" aria-hidden="true">N 00°00′ · .anchor/</span>
-      <span class="coord br" aria-hidden="true">Soundings in plain text</span>
-      <div class="hero-grid">
-        <div class="hero-head">
-          <a class="status-pill" href="#roadmap" data-enter data-d="0"><span class="ring" aria-hidden="true"></span>Alpha <span class="sep" aria-hidden="true">·</span> v<span data-version>0.1.0</span><span class="pill-extra"> <span class="sep" aria-hidden="true">·</span> Building in public</span></a>
-          <h1 id="hero-title">
-            <span class="line"><span>Agents change.</span></span>
-            <span class="line hl"><span class="d2">The project holds.</span></span>
-          </h1>
-        </div>
-        <div class="hero-copy">
-          <p class="lede" data-enter data-d="4">ANCHOR keeps your project's decisions, tasks and research as plain text in Git. Every new session, with any agent, starts from the truth instead of from zero.</p>
-          <div class="hero-ctas" data-enter data-d="5">
-            <a class="btn btn-primary" href="#install">Get started <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="arrow"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
-            <a class="btn btn-ghost" data-repo href="https://github.com/ivnovomi/anchor-aitoolz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg>Star on GitHub<span class="star-count" data-stars hidden></span></a>
-          </div>
-          <div class="cmd oneliner" data-enter data-d="6" data-repo data-copy-text="uv tool install git+https://github.com/ivnovomi/anchor-aitoolz"><span class="p" aria-hidden="true">$</span><code data-repo>uv tool install git+https://github.com/ivnovomi/anchor-aitoolz</code></div>
-          <ul class="badges" data-enter data-d="7" aria-label="Project facts">
-            <li class="badge"><span class="dot sig" aria-hidden="true"></span>v<b data-version>0.1.0</b> alpha</li>
-            <li class="badge">Python <b data-python>3.12–3.15</b></li>
-            <li class="badge"><span class="dot" aria-hidden="true"></span><b data-tests>176</b> tests passing</li>
-            <li class="badge">local-first · no account</li>
-          </ul>
-        </div>
-
-        <div class="hero-term" id="hero-term" data-enter data-d="3">
-          <div class="float-card fc-2" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#46C2B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-            <span><b>No cloud. No account.</b>Works offline</span>
-          </div>
-          <div class="term">
-            <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span class="title">~/your-repo · zsh</span></div>
-            <button class="term-replay" type="button" hidden>Replay</button>
-<pre aria-label="Terminal session: initialising ANCHOR, proposing a decision, accepting it, and checking the log"><span class="ln"><span class="p">$ </span><span class="tx">anchor init</span>
-</span><span class="ln"><span class="dim">created  .anchor/records  ·  .anchor/events  ·  anchor.toml</span>
-</span><span class="ln">ANCHOR project ready <span class="dim">(10 created, 0 already existed)</span>
-</span><span class="ln gap">
-</span><span class="ln"><span class="p">$ </span><span class="tx">anchor propose memory.decision "Use plain text as source of truth" --importance 5</span>
-</span><span class="ln"><span class="q">proposed</span>  dec_01MAFJGBYRMWQGZNBFEBFNSRS2  <span class="dim">.anchor/records/memory/…</span>
-</span><span class="ln gap">
-</span><span class="ln"><span class="p">$ </span><span class="tx">anchor accept dec_01MAFJGBYRMWQGZNBFEBFNSRS2 --reason "approved"</span>
-</span><span class="ln"><span class="ok">active</span>      dec_01MAFJGBYRMWQGZNBFEBFNSRS2  <span class="k">Use plain text as source of truth</span>
-</span><span class="ln gap">
-</span><span class="ln"><span class="p">$ </span><span class="tx">anchor log</span>
-</span><span class="ln"><span class="dim">2026-12-22 19:09:00</span>  record.proposed  dec_01MAFJGB…  human:owner
-</span><span class="ln"><span class="dim">2026-12-22 19:09:06</span>  <span class="ok">record.accepted</span>  dec_01MAFJGB…  human:owner  <span class="dim">(approved)</span>
-</span><span class="ln gap">
-</span><span class="ln"><span class="p">$ </span><span class="tx">anchor doctor</span>
-</span><span class="ln"><span class="dim">records</span>  1 files, 1 valid
-</span><span class="ln"><span class="ok">No problems found.</span>
-</span></pre>
-          </div>
-          <div class="float-card fc-1" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#E9A23B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
-            <span><b>Every change, hashed</b>sha256:28fd70e8…bdbf</span>
-          </div>
-        </div>
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <a class="pill" href="#status"><span class="pill-dot" aria-hidden="true"></span><span>Alpha · v<span data-version>0.1.0</span></span><span class="pill-sep" aria-hidden="true"></span><span class="pill-more">See what works today</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="arrow"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+      <h1 id="hero-title">Agents change.<br><span class="accent">The project holds.</span></h1>
+      <p class="lede">ANCHOR gives your project a memory of its own. Decisions, tasks and research live as readable files in your repository, so every session, with any AI coding agent, starts from what matters instead of from zero.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="#start">Get started <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="arrow"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+        <a class="btn btn-secondary" data-repo href="https://github.com/ivnovomi/anchor-aitoolz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg>Star on GitHub<span class="star-count" data-stars hidden></span></a>
       </div>
+      <ul class="facts" aria-label="Project facts">
+        <li>Open source, Apache-2.0</li>
+        <li>Runs on your machine</li>
+        <li>No account, no cloud</li>
+      </ul>
     </div>
+
+    <figure class="flow" aria-labelledby="flow-cap">
+      <div class="flow-lane-label" aria-hidden="true">Sessions come and go</div>
+      <ol class="sessions">
+        <li class="session is-ended">
+          <span class="s-day">Monday</span>
+          <b class="s-agent">Claude Code</b>
+          <span class="s-state"><i class="s-dot" aria-hidden="true"></i>Session ended</span>
+        </li>
+        <li class="session is-compacted">
+          <span class="s-day">Tuesday</span>
+          <b class="s-agent">Claude Code</b>
+          <span class="s-state"><i class="s-dot" aria-hidden="true"></i>Context compacted</span>
+        </li>
+        <li class="session is-current">
+          <span class="s-day">Thursday</span>
+          <b class="s-agent">Codex</b>
+          <span class="s-state"><i class="s-dot" aria-hidden="true"></i>New session</span>
+        </li>
+      </ol>
+      <div class="tethers" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="vault">
+        <div class="vault-head">
+          <svg viewBox="-2 -2 68 68" aria-hidden="true" class="symbol"><g transform="translate(0 1.5)" fill="none" stroke="currentColor" stroke-width="6.5"><circle cx="32" cy="10" r="6"/><path d="M32 16V57"/><path d="M10 31V35A22 22 0 0 0 54 35V31"/><circle cx="10" cy="26" r="5"/><circle cx="54" cy="26" r="5"/></g></svg>
+          <div>
+            <b>Your project's memory</b>
+            <span class="mono">.anchor/ · versioned in Git</span>
+          </div>
+          <span class="vault-note">Still here</span>
+        </div>
+        <ul class="records">
+          <li><span class="r-kind">Decision</span><span class="r-title">Plain text is the source of truth</span><span class="chip chip-ok">active</span></li>
+          <li><span class="r-kind">Decision</span><span class="r-title">No cloud backend</span><span class="chip chip-ok">active</span></li>
+          <li><span class="r-kind">Research</span><span class="r-title">Hardening the YAML parser</span><span class="chip chip-ok">active</span></li>
+          <li><span class="r-kind">Task</span><span class="r-title">Build the search index</span><span class="chip chip-wait">proposed</span></li>
+        </ul>
+      </div>
+      <figcaption id="flow-cap">Three sessions, two agents, one memory. Each new session reads the same records in your repository instead of starting from an empty chat.</figcaption>
+    </figure>
   </div>
 </section>
 
 <!-- ============ PROBLEM ============ -->
-<section class="section problem" aria-labelledby="problem-title">
-  <div class="wrap problem-grid">
-    <div class="copy-col" data-reveal>
-      <p class="label">The problem</p>
-      <h2 id="problem-title">Your agent forgot. <span class="again">Again.</span></h2>
-      <p>Sessions end. Context gets compacted. A new agent shows up with no idea what you settled last week, reopens the debate and rewrites the file you'd finished. The knowledge was real. It just lived in a chat window.</p>
+<section class="section" id="problem" aria-labelledby="problem-title">
+  <div class="wrap">
+    <div class="section-head" data-reveal>
+      <p class="eyebrow"><span>The problem</span></p>
+      <h2 id="problem-title">Chat history isn't project memory.</h2>
+      <p>AI agents are good at the task in front of them. What they don't keep is everything around it: why you chose this, what you ruled out, and what is still half done.</p>
     </div>
-    <div class="ba">
-      <article class="ba-panel without" data-reveal>
-        <header><span class="label">Without ANCHOR</span><span class="tag bad">drift</span></header>
-        <ol>
-          <li><span class="t">Mon</span><span class="x" aria-hidden="true">✗</span><span class="msg">Decided: plain text, no database. Saved nowhere but the chat.</span></li>
-          <li><span class="t">Tue</span><span class="x" aria-hidden="true">✗</span><span class="msg">Context compacted. <s>The reasons why</s> summarised away.</span></li>
-          <li><span class="t">Thu</span><span class="x" aria-hidden="true">✗</span><span class="msg">New agent: <em>“Should we add a database?”</em></span></li>
-        </ol>
-      </article>
-      <article class="ba-panel with" data-reveal data-d="1">
-        <header><span class="label">With ANCHOR</span><span class="tag ok">holds</span></header>
-        <ol>
-          <li><span class="t">Mon</span><span class="v" aria-hidden="true">✓</span><span class="msg">Proposed as <em>dec_01MAFJ…md</em>, a file in your repo.</span></li>
-          <li><span class="t">Mon</span><span class="v" aria-hidden="true">✓</span><span class="msg">You accept it. Logged with who, when and a hash.</span></li>
-          <li><span class="t">Thu</span><span class="v" aria-hidden="true">✓</span><span class="msg">New agent reads <em>.anchor/</em>: one active decision. No re-run of Monday.</span></li>
-        </ol>
-      </article>
-    </div>
+    <ul class="pains">
+      <li data-reveal>
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg></span>
+        <h3>Settled decisions come back</h3>
+        <p>A new session has no idea what you agreed last week, so it reopens the debate, or quietly goes the other way.</p>
+      </li>
+      <li data-reveal data-d="1">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg></span>
+        <h3>Long sessions lose the thread</h3>
+        <p>When a conversation is compacted to fit, the summary keeps the what and drops the why.</p>
+      </li>
+      <li data-reveal data-d="2">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></span>
+        <h3>Switching agents starts over</h3>
+        <p>Move to another model or provider and the knowledge stays behind, locked in the old chat.</p>
+      </li>
+    </ul>
   </div>
 </section>
 
-<hr class="rule wrap">
-
-<!-- ============ SESSIONS ============ -->
-<section class="section sessions" id="sessions" aria-labelledby="sessions-title">
-  <div class="wrap">
-    <div class="section-head" data-reveal>
-      <h2 id="sessions-title">Sessions drift. <span class="hl">Records hold.</span></h2>
-      <p>One week on a real project. Agents come and go; what they decided stays put, in files you can read.</p>
+<!-- ============ APPROACH ============ -->
+<section class="section section-paper" id="approach" aria-labelledby="approach-title">
+  <div class="wrap split">
+    <div class="split-copy" data-reveal>
+      <p class="eyebrow"><span>The approach</span></p>
+      <h2 id="approach-title">Give your project a memory of its own.</h2>
+      <p>ANCHOR keeps what your project knows in a <code>.anchor/</code> folder next to your code. Each decision, task, research note or policy is a small, readable file, versioned with Git and owned by you: not by a chat, a model or a vendor.</p>
+      <ul class="ticks">
+        <li><b>Readable by people and agents.</b> Markdown with a short header. Open it in any editor.</li>
+        <li><b>Reviewed like code.</b> Diff it, discuss it in a pull request, keep it in history.</li>
+        <li><b>Yours to keep.</b> If ANCHOR disappeared tomorrow, your knowledge wouldn't.</li>
+      </ul>
     </div>
-    <div class="stage-wrap">
-      <figure class="stage" data-reveal>
-        <img class="contours" src="assets/img/contours.svg" alt="" width="2400" height="1400" loading="lazy">
-        <div class="neatline" aria-hidden="true"></div>
-        <svg class="graph" viewBox="0 0 560 440" role="img" aria-labelledby="graph-title">
-          <title id="graph-title">The ANCHOR hub holding five records (two decisions, a research note, a task and a policy) while sessions from different agents come and go.</title>
-          <circle class="wake" cx="280" cy="215" r="188"/>
-          <circle class="wake" cx="280" cy="215" r="120"/>
-          <line class="edge" data-edge="n1" data-state="active" x1="262" y1="196" x2="121" y2="116"/>
-          <line class="edge" data-edge="n2" data-state="active" x1="298" y1="196" x2="439" y2="116"/>
-          <line class="edge" data-edge="n3" data-state="active" x1="252" y1="236" x2="94" y2="292"/>
-          <line class="edge" data-edge="n4" data-state="active" x1="308" y1="236" x2="466" y2="292"/>
-          <line class="edge" data-edge="n5" data-state="active" x1="280" y1="262" x2="280" y2="348"/>
-          <g class="hub" aria-hidden="true">
-            <circle class="halo" cx="280" cy="215" r="62" stroke-width="1.5"/>
-            <g transform="translate(232 162) scale(1.5)" fill="none" stroke="#E9A23B" stroke-width="6.5"><circle cx="32" cy="10" r="6"/><path d="M32 16V57"/><path d="M10 31V35A22 22 0 0 0 54 35V31"/><circle cx="10" cy="26" r="5"/><circle cx="54" cy="26" r="5"/></g>
-          </g>
-          <g class="node" data-node="n1" data-state="active"><circle cx="110" cy="108" r="13"/><text class="kind" x="110" y="62" text-anchor="middle">Decision</text><text x="110" y="79" text-anchor="middle">Plain text = truth</text></g>
-          <g class="node" data-node="n2" data-state="active"><circle cx="450" cy="108" r="13"/><text class="kind" x="450" y="62" text-anchor="middle">Decision</text><text x="450" y="79" text-anchor="middle">No cloud backend</text></g>
-          <g class="node" data-node="n3" data-state="active"><circle cx="82" cy="298" r="13"/><text class="kind" x="82" y="333" text-anchor="middle">Research</text><text x="82" y="350" text-anchor="middle">YAML hardening</text></g>
-          <g class="node" data-node="n4" data-state="active"><circle cx="478" cy="298" r="13"/><text class="kind" x="478" y="333" text-anchor="middle">Task</text><text x="478" y="350" text-anchor="middle">Write the parser</text></g>
-          <g class="node" data-node="n5" data-state="active"><circle cx="280" cy="362" r="13"/><text class="kind" x="280" y="397" text-anchor="middle">Policy</text><text x="280" y="414" text-anchor="middle">Agents propose, you accept</text></g>
-          <g class="vessel" aria-hidden="true">
-            <rect x="388" y="190" width="164" height="48" rx="10"/>
-            <circle cx="406" cy="214" r="5" fill="none" stroke="#8FA3B6" stroke-width="2"/>
-            <g data-who-label="1"><text class="vk" x="420" y="208">SESSION 1 · MON</text><text x="420" y="226">Claude Code</text></g>
-            <g data-who-label="2"><text class="vk" x="420" y="208">SESSION 2 · COMPACTED</text><text x="420" y="226">Claude Code</text></g>
-            <g data-who-label="3"><text class="vk" x="420" y="208">SESSION 3 · THU</text><text x="420" y="226">Codex</text></g>
-            <g data-who-label="4"><text class="vk" x="420" y="208">REVIEW · FRI</text><text x="420" y="226">human:owner</text></g>
-          </g>
-        </svg>
-        <figcaption class="stage-legend"><span><i aria-hidden="true"></i>active</span><span><i class="pr" aria-hidden="true"></i>proposed</span></figcaption>
+    <div class="split-visual" data-reveal data-d="1">
+      <figure class="file">
+        <figcaption class="file-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg><span>.anchor/records/memory/<b>dec_01MAFJ….md</b></span></figcaption>
+<pre><span class="k">type:</span> memory.decision
+<span class="k">title:</span> Plain text is the source of truth
+<span class="k">status:</span> <span class="ok">active</span>
+<span class="k">importance:</span> 5
+<span class="k">provenance:</span>
+  <span class="k">actor:</span> agent:claude-code
+  <span class="k">session:</span> ses_01MAFJBT6G…
+<span class="k">supersedes:</span> []
+<span class="fence">---</span>
+<span class="body">Records in .anchor/ are the source of truth.
+The search index is derived and can always
+be rebuilt: if they disagree, the files win.</span></pre>
       </figure>
-
-      <div class="panel" data-reveal data-d="1">
-        <div class="steps" role="group" aria-label="Days of the week">
-          <button class="step-btn" type="button" data-step="1" aria-pressed="false" data-ctx="86" data-ctx-label="86% · today's work" data-rec="60" data-rec-label="3 proposed"><span class="n">01 · Mon</span><span class="w">Session 1</span></button>
-          <button class="step-btn" type="button" data-step="2" aria-pressed="false" data-ctx="22" data-ctx-label="22% · compacted" data-rec="60" data-rec-label="3 proposed · untouched"><span class="n">02 · Tue</span><span class="w">Compacted</span></button>
-          <button class="step-btn" type="button" data-step="3" aria-pressed="false" data-ctx="9" data-ctx-label="9% · fresh, 3 records read" data-rec="80" data-rec-label="4 proposed"><span class="n">03 · Thu</span><span class="w">New agent</span></button>
-          <button class="step-btn" type="button" data-step="4" aria-pressed="true" data-ctx="0" data-ctx-label="— · you're reviewing" data-rec="100" data-rec-label="5 active"><span class="n">04 · Fri</span><span class="w">You decide</span></button>
-        </div>
-        <div class="progress" aria-hidden="true"><i></i></div>
-        <div class="caption">
-          <div data-caption="1" hidden><h3>An agent works, and writes it down.</h3><p>Claude Code makes two architecture calls and logs a research note. Each lands in <code>.anchor/</code> as a <em>proposed</em> record: a plain file in your repo.</p></div>
-          <div data-caption="2" hidden><h3>The conversation gets compacted.</h3><p>The agent's context shrinks to a summary and the reasoning goes with it. The records are files, not chat history, so nothing on disk moves.</p></div>
-          <div data-caption="3" hidden><h3>A different agent, from a different vendor.</h3><p>Codex opens the same repo and reads the same files. It doesn't re-argue Monday; it picks up where things stand and proposes the next task.</p></div>
-          <div data-caption="4"><h3>You decide.</h3><p>Agents propose; you accept. One command turns a proposal into an active record, and every change goes to the event log with who, when and a hash.</p></div>
-        </div>
-        <div class="meters" aria-hidden="true">
-          <div class="meter-row">
-            <div class="meter-top"><span>Agent context window</span><b data-meter-label="ctx">— · you're reviewing</b></div>
-            <div class="bar ctx"><i data-meter="ctx"></i></div>
-          </div>
-          <div class="meter-row">
-            <div class="meter-top"><span>Project records in .anchor/</span><b data-meter-label="rec">5 active</b></div>
-            <div class="bar rec"><i data-meter="rec"></i></div>
-          </div>
-        </div>
-        <p class="fineprint">Today, agents read <code>.anchor/</code> like any other file and use the CLI. Automatic session briefings (<code>anchor recover</code>), the MCP server and agent hooks are on the <a href="#roadmap">roadmap</a>.</p>
-      </div>
+      <figure class="events">
+        <figcaption><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></svg><span>History of this record</span></figcaption>
+        <ol>
+          <li><span class="chip chip-wait">proposed</span><span class="ev-who">agent:claude-code</span><span class="ev-when">Mon 19:06</span></li>
+          <li><span class="chip chip-ok">accepted</span><span class="ev-who">human:owner · “agreed”</span><span class="ev-when">Mon 19:09</span></li>
+        </ol>
+      </figure>
     </div>
   </div>
 </section>
 
 <!-- ============ HOW IT WORKS ============ -->
-<section class="section how" id="how" aria-labelledby="how-title">
+<section class="section" id="how" aria-labelledby="how-title">
   <div class="wrap">
     <div class="section-head" data-reveal>
-      <p class="label">How it works</p>
-      <h2 id="how-title">Four commands to a project that remembers.</h2>
-      <p>No daemon, no server, no account. A CLI that writes files you already know how to review.</p>
+      <p class="eyebrow"><span>How it works</span></p>
+      <h2 id="how-title">Agents propose. You decide. Nothing gets lost.</h2>
+      <p>A simple lifecycle keeps project knowledge trustworthy: nothing an agent writes becomes a decision on its own.</p>
     </div>
-    <ol class="route">
-      <li data-reveal>
-        <span class="wp" aria-hidden="true"></span>
-        <div>
-          <p class="step-label">01 · init</p>
-          <h3>Give the repo a memory.</h3>
-          <p>Creates <code>.anchor/</code> with folders for records, an event log and a config file. Commit it like the rest of your code.</p>
-        </div>
-        <div class="term"><pre><span class="p">$ </span>anchor init
-<span class="dim">created  .anchor/records/{memory,task,research,policy,checkpoint}
-created  .anchor/events  ·  .anchor/anchor.toml</span>
-
-ANCHOR project ready <span class="dim">(10 created, 0 already existed)</span></pre></div>
+    <ol class="steps">
+      <li class="step" data-reveal>
+        <span class="step-n" aria-hidden="true">1</span>
+        <span class="chip chip-wait">proposed</span>
+        <h3>Write it down</h3>
+        <p>An agent, or you, records a decision, a task or a finding. It starts as a proposal, never as fact.</p>
       </li>
-      <li data-reveal>
-        <span class="wp" aria-hidden="true"></span>
-        <div>
-          <p class="step-label">02 · propose</p>
-          <h3>Write down what was decided.</h3>
-          <p>You or your agent propose a record: a decision, a task, a research note, a policy. It starts as <em>proposed</em>, never as truth.</p>
-        </div>
-        <div class="term"><pre><span class="p">$ </span>anchor propose memory.decision "Use plain text as source of truth" --importance 5
-<span class="q">proposed</span>  dec_01MAFJGBYRMWQGZNBFEBFNSRS2  <span class="dim">.anchor/records/memory/dec_01MAFJGBYRMWQGZNBFEBFNSRS2.md</span></pre></div>
+      <li class="step" data-reveal data-d="1">
+        <span class="step-n" aria-hidden="true">2</span>
+        <span class="chip chip-ok">active</span>
+        <h3>You make the call</h3>
+        <p>Accept it or reject it, with a reason. Only a person turns a proposal into project knowledge.</p>
       </li>
-      <li data-reveal>
-        <span class="wp" aria-hidden="true"></span>
-        <div>
-          <p class="step-label">03 · review · accept</p>
-          <h3>You make the call.</h3>
-          <p>See what's pending and accept it with a reason. Agents propose; humans accept. That rule is built in.</p>
-        </div>
-        <div class="term"><pre><span class="p">$ </span>anchor review
-dec_01MAFJGBYRMWQGZNBFEBFNSRS2  <span class="q">proposed</span>    memory.decision     Use plain text as source of truth
-
-<span class="p">$ </span>anchor accept dec_01MAFJGBYRMWQGZNBFEBFNSRS2 --reason "approved"
-<span class="ok">active</span>      dec_01MAFJGBYRMWQGZNBFEBFNSRS2  <span class="k">Use plain text as source of truth</span></pre></div>
-      </li>
-      <li data-reveal>
-        <span class="wp" aria-hidden="true"></span>
-        <div>
-          <p class="step-label">04 · log · doctor</p>
-          <h3>Trust, then verify.</h3>
-          <p>The log shows who changed what, and when. <code>doctor</code> catches broken references, duplicate IDs, supersession cycles and misplaced files.</p>
-        </div>
-        <div class="term"><pre><span class="p">$ </span>anchor log
-<span class="dim">2026-12-22 19:09:00</span>  record.proposed     dec_01MAFJGBYRMWQGZNBFEBFNSRS2  human:owner
-<span class="dim">2026-12-22 19:09:06</span>  <span class="ok">record.accepted</span>     dec_01MAFJGBYRMWQGZNBFEBFNSRS2  human:owner  <span class="dim">(approved)</span>
-
-<span class="p">$ </span>anchor doctor
-<span class="dim">project</span>  ~/your-repo
-<span class="dim">records</span>  11 files, 11 valid
-
-<span class="ok">No problems found.</span></pre></div>
+      <li class="step" data-reveal data-d="2">
+        <span class="step-n" aria-hidden="true">3</span>
+        <span class="chip chip-kept">superseded, kept</span>
+        <h3>The why survives</h3>
+        <p>When things change, records are superseded, never deleted. Every change is logged: who, when, which session and why.</p>
       </li>
     </ol>
+    <p class="note" data-reveal>Today you and your agents work with ANCHOR through the <code>anchor</code> command line, and agents read <code>.anchor/</code> like any other folder. Automatic briefings at the start of each session are <a href="#status">on the roadmap</a>.</p>
   </div>
 </section>
 
-<hr class="rule wrap">
-
-<!-- ============ PLAIN TEXT ============ -->
-<section class="section" id="text" aria-labelledby="text-title">
+<!-- ============ FEATURES ============ -->
+<section class="section section-paper" id="features" aria-labelledby="features-title">
   <div class="wrap">
     <div class="section-head" data-reveal>
-      <h2 id="text-title">It's just text. <span class="hl">That's the point.</span></h2>
-      <p>Every record is a Markdown file with YAML frontmatter. Open it in your editor, grep it, diff it, review it in a pull request. No database you can't open, no format you can't leave.</p>
+      <p class="eyebrow"><span>Available in v<span data-version>0.1.0</span></span></p>
+      <h2 id="features-title">A small foundation, built to last.</h2>
+      <p>The first release does a few things carefully. Everything else will stand on it.</p>
     </div>
-    <div class="text-grid">
-      <div class="term file" data-reveal>
-        <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span class="title">.anchor/records/memory/dec_01MAFJGB….md</span></div>
-<pre class="yaml"><span class="fence">---</span>
-<span class="key">schema:</span> <span class="str">anchor.record/1</span>
-<span class="key">id:</span> <span class="sig">dec_01MAFJGBYRMWQGZNBFEBFNSRS2</span>
-<span class="key">type:</span> <span class="str">memory.decision</span>
-<span class="key">title:</span> <span class="str">Use plain text as source of truth</span>
-<span class="key">status:</span> <span class="ok">active</span>
-<span class="key">verification:</span> <span class="sig">unverified</span>
-<span class="key">importance:</span> <span class="str">5</span>
-<span class="key">category:</span> <span class="str">architecture</span>
-<span class="key">provenance:</span>
-  <span class="key">actor:</span> <span class="str">agent:claude-code</span>
-  <span class="key">session:</span> <span class="str">ses_01MAFJGBYP55Y9TRD3VMQBT4SW</span>
-<span class="key">created_at:</span> <span class="str">2026-12-22T19:09:00.760918Z</span>
-<span class="key">updated_at:</span> <span class="str">2026-12-22T19:09:06.412312Z</span>
-<span class="key">supersedes:</span> <span class="str">[]</span>
-<span class="key">superseded_by:</span> <span class="str">null</span>
-<span class="fence">---</span>
-<span class="body">Records in .anchor/ are the source of truth.
-The search index is derived and rebuildable:
-if they disagree, the files win.</span></pre>
-      </div>
-      <div class="side">
-        <article class="rendered" data-reveal data-d="1">
-          <div class="top"><span class="label">Decision · architecture</span><span class="tag ok">active</span></div>
-          <h3>Use plain text as source of truth</h3>
-          <p>Records in .anchor/ are the source of truth. The search index is derived and rebuildable: if they disagree, the files win.</p>
-          <dl>
-            <dt>importance</dt><dd><span class="imp" aria-label="5 of 5"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></span></dd>
-            <dt>proposed by</dt><dd>agent:claude-code</dd>
-            <dt>accepted by</dt><dd>human:owner <span class="muted">(approved)</span></dd>
-            <dt>verified</dt><dd><span class="hl">?</span> unverified, and it says so</dd>
-          </dl>
-        </article>
-        <div class="term diff" data-reveal data-d="2">
-          <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span class="title">git diff</span></div>
-<pre><span class="dim">@@ -5,7 +5,7 @@</span>
- title: Use plain text as source of truth
-<span class="del">-status: proposed</span>
-<span class="add">+status: active</span>
- verification: unverified
-<span class="del">-updated_at: 2026-12-22T19:09:00.760918Z</span>
-<span class="add">+updated_at: 2026-12-22T19:09:06.412312Z</span></pre>
-        </div>
-      </div>
-    </div>
-    <ul class="chips" data-reveal aria-label="What plain text gives you">
-      <li><b>grep</b>-able</li><li><b>diff</b>-able</li><li>reviewable in a <b>PR</b></li><li>readable in <b>10 years</b></li><li><b>zero</b> lock-in</li>
+    <ul class="features">
+      <li class="feature" data-reveal>
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></span>
+        <h3>Knowledge as plain files</h3>
+        <p>Decisions, facts, tasks, research and policies, each with an ID, a status and its origin. Stored in your repo, versioned in Git.</p>
+      </li>
+      <li class="feature" data-reveal data-d="1">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <h3>Decisions with a lifecycle</h3>
+        <p>Proposed, accepted or rejected, then superseded when things change. A replaced decision still points to what replaced it.</p>
+      </li>
+      <li class="feature" data-reveal data-d="2">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></svg></span>
+        <h3>A history you can audit</h3>
+        <p>An append-only log of every change: who, when, which session and why, with fingerprints of the file before and after.</p>
+      </li>
+      <li class="feature" data-reveal>
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></span>
+        <h3>Health checks</h3>
+        <p><code>anchor doctor</code> finds broken links between records, duplicate IDs and misplaced files. It reports; it never changes anything on its own.</p>
+      </li>
+      <li class="feature" data-reveal data-d="1">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg></span>
+        <h3>Strict by default</h3>
+        <p>Every record is validated against its schema, and a hardened reader refuses unsafe input, so your knowledge base can't become an attack surface.</p>
+      </li>
+      <li class="feature feature-next" data-reveal data-d="2">
+        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+        <span class="chip chip-new">New · landing next</span>
+        <h3>Ask your project</h3>
+        <p>Full-text search over everything your project knows with <code>anchor query</code>, including plain questions in English or Spanish. Built, and coming in the next release.</p>
+      </li>
     </ul>
   </div>
 </section>
@@ -366,168 +271,109 @@ if they disagree, the files win.</span></pre>
 <section class="section" id="principles" aria-labelledby="principles-title">
   <div class="wrap">
     <div class="section-head" data-reveal>
-      <p class="label">Principles</p>
-      <h2 id="principles-title">Five things we won't trade away.</h2>
+      <p class="eyebrow"><span>Principles</span></p>
+      <h2 id="principles-title">Infrastructure you can trust, because you can check it.</h2>
     </div>
-    <ol class="principles">
-      <li data-reveal><span class="num">01</span><span class="big">Local.</span><p>Runs on your machine and works offline. No cloud backend, no account, no telemetry.</p></li>
-      <li data-reveal><span class="num">02</span><span class="big">Plain text.</span><p>Markdown and YAML in your repo, versioned in Git. If ANCHOR disappeared tomorrow, your knowledge wouldn't.</p></li>
-      <li data-reveal><span class="num">03</span><span class="big">Any agent.</span><p>Vendor-agnostic by design: Claude Code, Codex, whatever ships next year, or you in a text editor.</p></li>
-      <li data-reveal><span class="num">04</span><span class="big">Honest<span class="q-mark">?</span></span><p>Always. It never claims a guarantee it can't prove. What can't be verified gets flagged with a <span class="hl">?</span>, not hidden.</p></li>
-      <li data-reveal><span class="num">05</span><span class="big">You decide.</span><p>Agents propose; you accept. The human is the final authority, and the log shows every call that was made.</p></li>
-    </ol>
+    <ul class="principles">
+      <li data-reveal><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="12" x="3" y="4" rx="2"/><path d="M2 20h20"/></svg></span><div><h3>Local-first</h3><p>Runs on your machine and works offline. No account, no cloud, no telemetry.</p></div></li>
+      <li data-reveal data-d="1"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg></span><div><h3>You stay in charge</h3><p>Agents propose; people decide. Important changes wait for your approval.</p></div></li>
+      <li data-reveal data-d="2"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.586 5.414-5.172 5.172" /> <path d="m18.586 13.414-5.172 5.172" /> <path d="M6 12h12" /> <circle cx="12" cy="20" r="2" /> <circle cx="12" cy="4" r="2" /> <circle cx="20" cy="12" r="2" /> <circle cx="4" cy="12" r="2" /></svg></span><div><h3>Traceable</h3><p>Every record says where it came from, and every change has an author, a time and a reason.</p></div></li>
+      <li data-reveal><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></span><div><h3>Plain text in Git</h3><p>The files are the source of truth. No opaque database, no format you can't leave.</p></div></li>
+      <li data-reveal data-d="1"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 3-4 4 4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></span><div><h3>Any agent</h3><p>Not tied to a model or a provider. Claude Code today, Codex tomorrow, or you in a text editor.</p></div></li>
+      <li data-reveal data-d="2"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></span><div><h3>Honest about limits</h3><p>ANCHOR never claims a guarantee it can't prove. What it can't verify, it flags.</p></div></li>
+    </ul>
   </div>
 </section>
 
-<!-- ============ SHIPPED ============ -->
-<section class="section" id="features" aria-labelledby="features-title">
+<!-- ============ STATUS ============ -->
+<section class="section section-paper" id="status" aria-labelledby="status-title">
   <div class="wrap">
     <div class="section-head" data-reveal>
-      <p class="label">Shipped in v<span data-version>0.1.0</span></p>
-      <h2 id="features-title">What works today.</h2>
-      <p>Small on purpose: the foundation everything else stands on. <span data-tests>176</span> tests, including property-based ones, on Python <span data-python>3.12–3.15</span>.</p>
-    </div>
-    <div class="feat-grid">
-      <article class="feat f-wide" data-reveal>
-        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></svg></span>
-        <span class="tag ok">shipped</span>
-        <h3>Decisions with a lifecycle</h3>
-        <p>Proposed, active, superseded. Nothing is ever deleted: a replaced decision keeps its history and points to what replaced it.</p>
-        <div class="mini"><pre><span class="sig">proposed</span> ──▸ <span class="ok">active</span> ──▸ <span class="k">superseded</span>
-<span class="dim">$</span> anchor supersede dec_OLD dec_NEW --reason "…"</pre></div>
-      </article>
-      <article class="feat f-wide" data-reveal data-d="1">
-        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /></svg></span>
-        <span class="tag ok">shipped</span>
-        <h3>Append-only event log</h3>
-        <p>Every change records who, when and in which session, with before and after SHA-256 hashes. History you can audit, line by line.</p>
-        <div class="mini"><pre>{"kind": <span class="ok">"record.accepted"</span>, "actor": <span class="k">"human:owner"</span>,
- "before_hash": <span class="sig">"sha256:d2b4…"</span>, "after_hash": <span class="sig">"sha256:28fd…"</span>}</pre></div>
-      </article>
-      <article class="feat f-third" data-reveal>
-        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg></span>
-        <span class="tag ok">shipped</span>
-        <h3>anchor doctor</h3>
-        <p>Integrity checks across every record: broken references, duplicate IDs, supersession cycles, misplaced files.</p>
-      </article>
-      <article class="feat f-third" data-reveal data-d="1">
-        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2"/></svg></span>
-        <span class="tag ok">shipped</span>
-        <h3>Paranoid YAML</h3>
-        <p>A strict reader: no anchors, aliases, tags or merge keys. Hardened against a 2026 PyYAML CVE.</p>
-      </article>
-      <article class="feat f-third" data-reveal data-d="2">
-        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></svg></span>
-        <span class="tag ok">shipped</span>
-        <h3>Typed records</h3>
-        <p>Decisions, facts, tasks, research notes, policies and checkpoints, each with an ID, status, provenance and timestamps.</p>
-      </article>
-      <article class="feat f-wide" data-reveal>
-        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5c-2 0-2.5 1-2.5 2.5v3c0 1.4-.8 2.4-2 3 1.2.6 2 1.6 2 3v3c0 1.5.5 2.5 2.5 2.5"/><path d="M16 3.5c2 0 2.5 1 2.5 2.5v3c0 1.4.8 2.4 2 3-1.2.6-2 1.6-2 3v3c0 1.5-.5 2.5-2.5 2.5"/></svg></span>
-        <span class="tag ok">shipped</span>
-        <h3>Built for scripts and agents</h3>
-        <p><code>show --json</code> for machines, <code>check</code> for CI, <code>fmt</code> to keep every file canonical. Easy to build on.</p>
-      </article>
-      <article class="feat f-wide" data-reveal data-d="1">
-        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.586 5.414-5.172 5.172" /> <path d="m18.586 13.414-5.172 5.172" /> <path d="M6 12h12" /> <circle cx="12" cy="20" r="2" /> <circle cx="12" cy="4" r="2" /> <circle cx="20" cy="12" r="2" /> <circle cx="4" cy="12" r="2" /></svg></span>
-        <span class="tag ok">shipped</span>
-        <h3>Git-native by default</h3>
-        <p>Records sit next to your code, so branches, reviews and blame just work. Share project knowledge the way you already share code.</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- ============ ROADMAP ============ -->
-<section class="section" id="roadmap" aria-labelledby="roadmap-title">
-  <div class="wrap">
-    <div class="section-head" data-reveal>
-      <p class="label">Roadmap</p>
-      <h2 id="roadmap-title">Where it's heading, plainly.</h2>
-      <p>Only the first column ships today. We'll keep saying so until the rest does.</p>
+      <p class="eyebrow"><span>Project status</span></p>
+      <h2 id="status-title">Alpha, and clear about it.</h2>
+      <p>ANCHOR is at v<span data-version>0.1.0</span>, an early pre-release on GitHub. The foundation works and is tested; the agent integration comes next. Expect breaking changes before 1.0.</p>
     </div>
     <ol class="roadmap">
-      <li class="lane now" data-reveal>
-        <div class="lane-head"><span class="wp" aria-hidden="true"></span><h3>Now · shipped</h3></div>
+      <li class="stage stage-now" data-reveal>
+        <div class="stage-head"><span class="stage-dot" aria-hidden="true"></span><h3>Available now</h3><span class="stage-tag">v<span data-version>0.1.0</span></span></div>
         <ul>
-          <li><b>Records and lifecycle</b><span>Propose, accept, reject, archive, supersede.</span></li>
-          <li><b>Event log with hashes</b><span>Who, when, which session, before and after.</span></li>
-          <li><b>doctor and safe YAML</b><span>Integrity checks and a hardened parser.</span></li>
+          <li>Project knowledge as plain files in Git</li>
+          <li>Propose, accept, reject and supersede</li>
+          <li>Append-only history of every change</li>
+          <li>Health checks with <code>anchor doctor</code></li>
+          <li>Strict validation and a hardened parser</li>
         </ul>
       </li>
-      <li class="lane next" data-reveal data-d="1">
-        <div class="lane-head"><span class="wp" aria-hidden="true"></span><h3>Next · building</h3></div>
+      <li class="stage stage-next" data-reveal data-d="1">
+        <div class="stage-head"><span class="stage-dot" aria-hidden="true"></span><h3>Landing next</h3><span class="stage-tag">built</span></div>
         <ul>
-          <li><b>SQLite search index</b><span>Fast search over every record. Derived and rebuildable; the files always win.</span></li>
-          <li><b>anchor recover</b><span>A session-start briefing: what happened, what's half done, which decisions rule.</span></li>
+          <li>Full-text search with <code>anchor query</code></li>
+          <li>Plain-language questions, in English and Spanish</li>
         </ul>
       </li>
-      <li class="lane later" data-reveal data-d="2">
-        <div class="lane-head"><span class="wp" aria-hidden="true"></span><h3>Later · designed</h3></div>
+      <li class="stage stage-later" data-reveal data-d="2">
+        <div class="stage-head"><span class="stage-dot" aria-hidden="true"></span><h3>Planned</h3><span class="stage-tag">roadmap</span></div>
         <ul>
-          <li><b>Context engine</b><span>Context packages within a token budget, with citations back to the source.</span></li>
-          <li><b>MCP server and hooks</b><span>For Claude Code and Codex, so agents read and propose without copy-paste.</span></li>
-          <li><b>Guardian</b><span>File protection with honest guarantee levels: it tells you what it can and can't enforce.</span></li>
+          <li><b>Session briefings.</b> <code>anchor recover</code>: what happened, what's half done and which decisions apply.</li>
+          <li><b>Context engine.</b> Only the relevant knowledge, within a token budget.</li>
+          <li><b>Knowledge graph.</b> Queries across linked decisions, research, policies and tasks.</li>
+          <li><b>Agent plugin.</b> Install once and type <code>/anchor:start</code>. Context arrives automatically, even after compaction. MCP for Claude Code first, then Codex.</li>
+          <li><b>Guardian.</b> Protection against destructive operations on the files that matter.</li>
         </ul>
       </li>
     </ol>
+    <ul class="proof" data-reveal aria-label="How it is built">
+      <li><b data-tests>176</b> automated tests</li>
+      <li>CI on Linux, Windows and macOS</li>
+      <li>Uses itself: <a data-repo href="https://github.com/ivnovomi/anchor-aitoolz/tree/main/.anchor">its own decisions live in <code>.anchor/</code></a></li>
+    </ul>
   </div>
 </section>
 
-<!-- ============ INSTALL ============ -->
-<section class="section" id="install" aria-labelledby="install-title">
+<!-- ============ GET STARTED ============ -->
+<section class="section" id="start" aria-labelledby="start-title">
   <div class="wrap">
-    <div class="install-card" data-reveal>
-      <img class="contours" src="assets/img/contours.svg" alt="" width="2400" height="1400" loading="lazy">
-      <div class="install-grid">
-        <div class="intro">
-          <p class="label">Install</p>
-          <h2 id="install-title" class="display">Try it in your repo today.</h2>
-          <p>ANCHOR is alpha software and isn't on PyPI yet. Install it straight from GitHub with uv; it takes a minute.</p>
-          <ul class="reqs">
-            <li>Python <span data-python>3.12–3.15</span></li>
-            <li><a href="https://docs.astral.sh/uv/" rel="noopener">uv</a> by Astral</li>
-            <li>Git (recommended, so your records are versioned)</li>
-            <li class="warn">Not on PyPI yet: installs from source</li>
-          </ul>
-        </div>
-        <div class="tabs">
-          <div role="tablist" aria-label="Install method">
-            <button role="tab" type="button" id="tab-tool" aria-controls="panel-tool" aria-selected="true">uv tool</button>
-            <button role="tab" type="button" id="tab-src" aria-controls="panel-src" aria-selected="false" tabindex="-1">from source</button>
-          </div>
-          <div role="tabpanel" id="panel-tool" aria-labelledby="tab-tool" tabindex="0">
-            <div class="cmd" data-repo data-copy-text="uv tool install git+https://github.com/ivnovomi/anchor-aitoolz"><span class="p" aria-hidden="true">$</span><code data-repo>uv tool install git+https://github.com/ivnovomi/anchor-aitoolz</code></div>
-          </div>
-          <div role="tabpanel" id="panel-src" aria-labelledby="tab-src" tabindex="0" hidden>
-            <div class="cmd" data-repo data-copy-text="git clone https://github.com/ivnovomi/anchor-aitoolz && cd anchor-aitoolz && uv sync"><span class="p" aria-hidden="true">$</span><code data-repo>git clone https://github.com/ivnovomi/anchor-aitoolz &amp;&amp; cd anchor-aitoolz &amp;&amp; uv sync</code></div>
-            <p class="fineprint">Working from a clone? Prefix the commands below with <code>uv run</code>.</p>
-          </div>
-          <p class="qs-title">Quickstart</p>
-          <ol class="qs">
-            <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor init</code></div></li>
-            <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor propose memory.decision "Use plain text as source of truth" --importance 5</code></div></li>
-            <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor review</code></div></li>
-            <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor accept &lt;id&gt; --reason "approved"</code></div><span class="note">Use the ID that <code>propose</code> printed.</span></li>
-            <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor log</code></div></li>
-            <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor doctor</code></div></li>
-          </ol>
-        </div>
+    <div class="start">
+      <div class="start-intro" data-reveal>
+        <p class="eyebrow"><span>Get started</span></p>
+        <h2 id="start-title">Try it on a real project.</h2>
+        <p>ANCHOR isn't on PyPI yet. Install it from GitHub with <a href="https://docs.astral.sh/uv/" rel="noopener">uv</a>; it takes about a minute.</p>
+        <div class="cmd cmd-lg" data-repo data-copy-text="uv tool install git+https://github.com/ivnovomi/anchor-aitoolz"><span class="p" aria-hidden="true">$</span><code data-repo>uv tool install git+https://github.com/ivnovomi/anchor-aitoolz</code></div>
+        <ul class="reqs">
+          <li>Needs <b>uv</b> and Python <b data-python>3.12–3.15</b></li>
+          <li>Linux, Windows and macOS</li>
+          <li>Git recommended, so your records are versioned</li>
+        </ul>
+        <ul class="links">
+          <li><a data-repo href="https://github.com/ivnovomi/anchor-aitoolz#readme">Read the README <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ext"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a></li>
+          <li><a data-repo href="https://github.com/ivnovomi/anchor-aitoolz/blob/main/docs/spec/0001-product-specification.md">Product specification (in Spanish) <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ext"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a></li>
+          <li><a data-repo href="https://github.com/ivnovomi/anchor-aitoolz/releases">Releases <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ext"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a></li>
+          <li><a data-repo href="https://github.com/ivnovomi/anchor-aitoolz/issues">Questions and feedback <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ext"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a></li>
+        </ul>
+      </div>
+      <div class="quick" data-reveal data-d="1">
+        <p class="quick-title">Your first five minutes</p>
+        <ol>
+          <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor init</code></div><p>Create <code>.anchor/</code> in your project. It never overwrites anything.</p></li>
+          <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor propose memory.decision "Use uv for Python tooling"</code></div><p>Write down a decision. It starts as a proposal.</p></li>
+          <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor review</code></div><p>See what is waiting for you.</p></li>
+          <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor accept &lt;id&gt; --reason "agreed"</code></div><p>Make it part of the project, using the ID that <code>propose</code> printed.</p></li>
+          <li><div class="cmd"><span class="p" aria-hidden="true">$</span><code>anchor log</code></div><p>Read the full history.</p></li>
+        </ol>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ============ FINAL CTA ============ -->
-<section class="final" aria-labelledby="final-title">
-  <img class="contours" src="assets/img/contours.svg" alt="" width="2400" height="1400" loading="lazy">
+<!-- ============ CLOSING ============ -->
+<section class="closing" aria-labelledby="closing-title">
   <div class="wrap" data-reveal>
-    <img class="symbol" src="assets/img/anchor-symbol-dark.svg" alt="" width="128" height="128">
-    <h2 id="final-title">Start the next session from the truth.</h2>
-    <p>Early, honest and built in public. Star the repo to follow along, or try it on a real project and tell us what breaks.</p>
-    <div class="hero-ctas">
-      <a class="btn btn-primary" href="#install">Get started <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="arrow"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
-      <a class="btn btn-ghost" data-repo href="https://github.com/ivnovomi/anchor-aitoolz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg>Star on GitHub<span class="star-count" data-stars hidden></span></a>
+    <svg viewBox="-2 -2 68 68" aria-hidden="true" class="symbol"><g transform="translate(0 1.5)" fill="none" stroke="currentColor" stroke-width="6.5"><circle cx="32" cy="10" r="6"/><path d="M32 16V57"/><path d="M10 31V35A22 22 0 0 0 54 35V31"/><circle cx="10" cy="26" r="5"/><circle cx="54" cy="26" r="5"/></g></svg>
+    <h2 id="closing-title">Keep your project smarter than its latest conversation.</h2>
+    <p>Early, open and built in public. Star the repository to follow along, or try it on a project and tell us what breaks.</p>
+    <div class="ctas">
+      <a class="btn btn-primary" href="#start">Get started <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="arrow"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+      <a class="btn btn-secondary" data-repo href="https://github.com/ivnovomi/anchor-aitoolz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg>Star on GitHub<span class="star-count" data-stars hidden></span></a>
     </div>
   </div>
 </section>
@@ -537,32 +383,41 @@ if they disagree, the files win.</span></pre>
 <footer class="footer">
   <div class="wrap">
     <div class="footer-grid">
-      <div>
-        <img src="assets/img/anchor-lockup-horizontal-dark.svg" alt="ANCHOR" width="168" height="30" loading="lazy">
-        <p>Local-first continuity infrastructure for AI coding agents.</p>
-        <p class="label">Built in public · v<span data-version>0.1.0</span> alpha</p>
+      <div class="footer-brand">
+        <img src="assets/img/anchor-lockup-horizontal-light.svg" alt="ANCHOR" width="140" height="25" loading="lazy">
+        <p>Agents change. The project holds.</p>
+        <p class="small">Local-first continuity for AI coding agents. v<span data-version>0.1.0</span>, alpha.</p>
       </div>
+      <nav aria-label="On this page">
+        <h2>Product</h2>
+        <ul>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#status">Status and roadmap</a></li>
+          <li><a href="#start">Get started</a></li>
+        </ul>
+      </nav>
       <nav aria-label="Project">
         <h2>Project</h2>
         <ul>
           <li><a data-repo href="https://github.com/ivnovomi/anchor-aitoolz">Source on GitHub</a></li>
+          <li><a data-repo href="https://github.com/ivnovomi/anchor-aitoolz/releases">Releases</a></li>
           <li><a data-repo href="https://github.com/ivnovomi/anchor-aitoolz/issues">Issues and feedback</a></li>
-          <li><a href="#roadmap">Roadmap</a></li>
-          <li><a href="#install">Install</a></li>
+          <li><a data-repo href="https://github.com/ivnovomi/anchor-aitoolz/blob/main/CONTRIBUTING.md">Contributing</a></li>
         </ul>
       </nav>
       <nav aria-label="Language">
         <h2>Language</h2>
         <ul>
-          <li><a href="./" hreflang="en" lang="en">English</a></li>
+          <li><a href="./" hreflang="en" lang="en" aria-current="page">English</a></li>
           <li><a href="es/" hreflang="es" lang="es">Español</a></li>
         </ul>
       </nav>
     </div>
     <div class="legal">
-      <span>Open source under the <a href="https://github.com/ivnovomi/anchor-aitoolz/blob/main/LICENSE">Apache License 2.0</a>.</span>
+      <span>Open source under the <a data-repo href="https://github.com/ivnovomi/anchor-aitoolz/blob/main/LICENSE">Apache License 2.0</a>.</span>
       <span>Claude Code, Codex and other product names are used descriptively. ANCHOR is not affiliated with their makers.</span>
-      <span>No cookies. No trackers. One optional call to the GitHub API for the star count.</span>
+      <span>No cookies, no trackers. One optional call to the GitHub API for the star count.</span>
     </div>
   </div>
 </footer>

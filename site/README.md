@@ -26,7 +26,9 @@ Go to Settings → Pages → Build and deployment, and set the source to **GitHu
 
 ## Notes
 
-- The English and Spanish pages share `assets/css/site.css` and `assets/js/main.js`. Edit copy in both `index.html` and `es/index.html`.
+- The English and Spanish pages share `assets/css/site.css` and `assets/js/main.js`. Edit copy in both `index.html` and `es/index.html`, and keep them in parity.
+- The design is light "chart paper": Chart/Ink/Slate from `brand/BRAND.md`, with Bronze as the only accent colour for text and Signal amber only for small decorative dots (Signal fails contrast on light grounds).
+- Status labels must stay honest: "Available" only for what ships in the current release, "Landing next" for built-but-unreleased work, "Planned" for the roadmap.
 - The fonts are subset WOFF2 builds of the brand's Archivo and JetBrains Mono (OFL). See `CREDITS.md`.
 - The CSP allows network calls only to `https://api.github.com`. There are no cookies and no trackers.
 - `_screenshots/` holds review captures and is git-ignored.
