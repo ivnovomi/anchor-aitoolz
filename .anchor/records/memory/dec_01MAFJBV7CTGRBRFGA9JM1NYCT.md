@@ -3,7 +3,7 @@ schema: anchor.record/1
 id: dec_01MAFJBV7CTGRBRFGA9JM1NYCT
 type: memory.decision
 title: "Python 3.12–3.15 gestionado con uv"
-status: proposed
+status: active
 verification: unverified
 confidence: 1.0
 importance: 4
@@ -16,7 +16,7 @@ provenance:
 valid_from: null
 valid_to: null
 created_at: 2026-12-22T19:06:32.556314Z
-updated_at: 2026-12-22T19:06:32.556314Z
+updated_at: 2026-12-22T19:57:53.582936Z
 supersedes: []
 superseded_by: null
 links: []

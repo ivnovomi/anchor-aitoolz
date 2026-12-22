@@ -3,7 +3,7 @@ schema: anchor.record/1
 id: dec_01MAFJBTWG3W09NK3T3HG6KF1Y
 type: memory.decision
 title: Texto plano en .anchor/ como fuente de verdad
-status: proposed
+status: active
 verification: unverified
 confidence: 1.0
 importance: 5
@@ -16,7 +16,7 @@ provenance:
 valid_from: null
 valid_to: null
 created_at: 2026-12-22T19:06:32.208128Z
-updated_at: 2026-12-22T19:06:32.208128Z
+updated_at: 2026-12-22T19:57:49.534956Z
 supersedes: []
 superseded_by: null
 links: []
