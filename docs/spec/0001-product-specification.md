@@ -385,7 +385,7 @@ Interfaz gráfica; sincronización en la nube; multiusuario en tiempo real; extr
 | ~~D4 Git en este repositorio~~ ✅ aprobada e inicializada el 2026-12-22 | FR-603, Regla 3 | — |
 | D5 Graphify | FR-105 | Importador |
 | D6 Plugins | §9, FR-80x | Fuera de proceso para terceros; evaluar "plugin = servidor MCP" |
-| D7 Licencia | Distribución | Sin definir |
+| ~~D7 Licencia~~ ✅ Apache-2.0, aprobada por el usuario el 2026-12-22 | Distribución | — |
 
 ## 13. Verificación pendiente antes de cerrar la Fase 1
 

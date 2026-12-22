@@ -1,6 +1,6 @@
 """Generates brand/src/*.html social artwork sources and brand/social render jobs."""
 import json, math, pathlib, sys
-ROOT = pathlib.Path(r"C:/Users/ivnov/Development/anchor-aitoolz/brand")
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC, SOC = ROOT / "src", ROOT / "social"
 TOOLS = pathlib.Path(__file__).parent
 W = json.load(open(TOOLS.parent / "wordmark.json"))

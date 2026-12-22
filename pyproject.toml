@@ -1,12 +1,33 @@
 [project]
 name = "anchor-aitoolz"
 version = "0.1.0"
-description = "Infraestructura local de continuidad para agentes de IA"
+description = "Local-first continuity infrastructure for AI coding agents: decisions, tasks and history as plain text in Git."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
+keywords = ["ai-agents", "claude-code", "codex", "mcp", "memory", "context", "developer-tools", "local-first"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Software Development",
+]
 dependencies = [
     "pydantic>=2.14.2,<3",
     "pyyaml>=6.0.5,<7",
 ]
+
+[project.urls]
+Homepage = "https://ivnovomi.github.io/anchor-aitoolz/"
+Repository = "https://github.com/ivnovomi/anchor-aitoolz"
+Issues = "https://github.com/ivnovomi/anchor-aitoolz/issues"
 
 [project.scripts]
 anchor = "anchor.interfaces.cli:main"

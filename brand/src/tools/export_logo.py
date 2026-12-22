@@ -1,5 +1,5 @@
 import re, pathlib, math
-L=pathlib.Path(r"C:/Users/ivnov/Development/anchor-aitoolz/brand/logo"); P=L/"png"; P.mkdir(exist_ok=True)
+L=pathlib.Path(__file__).resolve().parents[2] / "logo"; P=L/"png"; P.mkdir(exist_ok=True)
 WR=pathlib.Path("wrap"); jobs=[]
 def job(svg, out, w):
     src=L/("app-icon" if svg.startswith("app") else "favicon" if svg.startswith("fav") else "svg")/svg

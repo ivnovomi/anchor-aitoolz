@@ -1,5 +1,5 @@
 import json, os, pathlib
-OUT=pathlib.Path(r"C:/Users/ivnov/Development/anchor-aitoolz/brand/logo")
+OUT=pathlib.Path(__file__).resolve().parents[2] / "logo"
 W=json.load(open(pathlib.Path(__file__).parent.parent/"wordmark.json"))
 C=dict(abyss="#07131F",hull="#0F2436",chart="#F3EFE6",ink="#0B1A28",signal="#E9A23B",bronze="#9A5A08",black="#000000",white="#FFFFFF")
 SW=6.5; SR=5
