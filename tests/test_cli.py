@@ -1,0 +1,105 @@
+"""Pruebas de los comandos `anchor check` y `anchor show`."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from anchor.interfaces.cli import EXIT_INVALID, EXIT_OK, EXIT_USAGE, main
+
+EXAMPLES = Path(__file__).parent.parent / "examples"
+DECISION = EXAMPLES / "records" / "decision" / "dec_01JFX8Q2W3E4R5T6Y7V8J9K0P1.md"
+
+
+def run(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str, str]:
+    code = main(list(args))
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+# --- check -------------------------------------------------------------------
+
+
+def test_check_valid_folder(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(capsys, "check", str(EXAMPLES / "records"))
+
+    assert code == EXIT_OK
+    assert out.count("ok  ") == 2
+    assert "2 valid, 0 invalid" in out
+
+
+def test_check_invalid_folder_reports_every_problem(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(capsys, "check", str(EXAMPLES / "invalid"))
+
+    assert code == EXIT_INVALID
+    assert "0 valid, 3 invalid" in out
+    assert "status: Input should be" in out
+    assert "importance: Input should be less than or equal to 5" in out
+    assert "provenance.actor" in out
+    assert "file name must be 'tsk_01MAFD85RM0JETYKEFYKZ01ESM.md'" in out
+    assert "anchors are not allowed" in out
+
+
+def test_check_json(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(capsys, "check", "--json", str(EXAMPLES))
+
+    data = json.loads(out)
+    assert code == EXIT_INVALID
+    assert data["schema"] == "anchor.check/1"
+    assert (data["valid"], data["invalid"]) == (2, 3)
+    assert all(isinstance(f["problems"], list) for f in data["files"])
+
+
+def test_check_missing_path_is_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run(capsys, "check", "no/existe")
+
+    assert code == EXIT_USAGE
+    assert "path not found" in err
+
+
+def test_check_unreadable_encoding(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    bad = tmp_path / "bad.md"
+    bad.write_bytes(b"---\ntitle: \xff\n---\n")
+
+    code, out, _ = run(capsys, "check", str(bad))
+
+    assert code == EXIT_INVALID
+    assert "not valid UTF-8" in out
+
+
+# --- show --------------------------------------------------------------------
+
+
+def test_show_renders_fields_and_body(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(capsys, "show", str(DECISION))
+
+    assert code == EXIT_OK
+    assert out.startswith("dec_01JFX8Q2W3E4R5T6Y7V8J9K0P1\nTexto plano como fuente de verdad\n")
+    assert "importance  5/5" in out
+    assert "constrains -> code:src/anchor/store" in out
+    assert "El índice SQLite es derivado" in out
+
+
+def test_show_json_is_the_record(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(capsys, "show", "--json", str(DECISION))
+
+    data = json.loads(out)
+    assert code == EXIT_OK
+    assert data["schema"] == "anchor.record/1"
+    assert data["id"] == "dec_01JFX8Q2W3E4R5T6Y7V8J9K0P1"
+    assert data["created_at"] == "2026-12-22T15:40:00Z"
+
+
+def test_show_invalid_record_goes_to_stderr(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, err = run(capsys, "show", str(EXAMPLES / "invalid" / "tsk_01MAFD85RM0JETYKEFYKZ01ESK.md"))
+
+    assert code == EXIT_INVALID
+    assert out == ""
+    assert "invalid record" in err
+
+
+def test_no_command_prints_usage(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run(capsys)
+
+    assert code == EXIT_USAGE
+    assert "usage:" in err

@@ -1,0 +1,29 @@
+[project]
+name = "anchor-aitoolz"
+version = "0.1.0"
+description = "Infraestructura local de continuidad para agentes de IA"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.14.2,<3",
+    "pyyaml>=6.0.5,<7",
+]
+
+[project.scripts]
+anchor = "anchor.interfaces.cli:main"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.177.3",
+    "pytest",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.21,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "anchor"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config"]

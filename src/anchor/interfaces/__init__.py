@@ -1,0 +1,1 @@
+"""Superficie externa de ANCHOR: CLI y servidor MCP."""

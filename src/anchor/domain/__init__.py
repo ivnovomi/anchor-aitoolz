@@ -1,0 +1,1 @@
+"""Dominio de ANCHOR: modelos y reglas puras, sin E/S."""

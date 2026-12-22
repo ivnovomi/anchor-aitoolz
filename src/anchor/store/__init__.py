@@ -1,0 +1,1 @@
+"""Almacenamiento: lectura y escritura de los archivos de `.anchor/`."""
