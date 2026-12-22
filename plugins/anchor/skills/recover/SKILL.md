@@ -15,4 +15,4 @@ Summarize it for the user in a few lines:
 
 Do not paste the whole report unless the user asks for it.
 
-If the user asks about a specific topic, search first with `anchor query "<topic>"`, then read the relevant record with `anchor show <file>`.
+If the user asks about a specific topic, search first with `anchor query "<topic>"`, then read the relevant record with `anchor show <id>`.

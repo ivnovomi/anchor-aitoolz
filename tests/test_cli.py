@@ -90,6 +90,26 @@ def test_show_json_is_the_record(capsys: pytest.CaptureFixture[str]) -> None:
     assert data["created_at"] == "2026-12-22T15:40:00Z"
 
 
+def test_show_by_id_finds_the_file_in_the_project(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    run(capsys, "init", str(tmp_path))
+    run(capsys, "propose", "memory.decision", "Usar uv", "--project", str(tmp_path))
+    [path] = (tmp_path / ".anchor" / "records").rglob("dec_*.md")
+
+    code, out, _ = run(capsys, "show", path.stem, "--project", str(tmp_path))
+
+    assert code == EXIT_OK
+    assert out.startswith(f"{path.stem}\nUsar uv\n")
+
+
+def test_show_unknown_id_or_file_is_a_usage_error(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    run(capsys, "init", str(tmp_path))
+
+    code, _, err = run(capsys, "show", "dec_01JFX8Q2W3E4R5T6Y7V8J9K0P1", "--project", str(tmp_path))
+
+    assert code == EXIT_USAGE
+    assert "no record file or ID" in err
+
+
 def test_show_invalid_record_goes_to_stderr(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, err = run(capsys, "show", str(EXAMPLES / "invalid" / "tsk_01MAFD85RM0JETYKEFYKZ01ESK.md"))
 

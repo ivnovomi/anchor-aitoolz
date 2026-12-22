@@ -170,8 +170,9 @@ def _build_parser() -> argparse.ArgumentParser:
     check.add_argument("--json", action="store_true", help="machine-readable output")
     check.set_defaults(handler=_cmd_check)
 
-    show = commands.add_parser("show", help="show one record")
-    show.add_argument("path", type=Path, metavar="FILE")
+    show = commands.add_parser("show", help="show one record, by file or by ID")
+    show.add_argument("path", type=Path, metavar="FILE|ID")
+    show.add_argument("--project", type=Path, default=Path.cwd(), help="where to look an ID up (default: here)")
     show.add_argument("--json", action="store_true", help="machine-readable output")
     show.set_defaults(handler=_cmd_show)
 
@@ -598,6 +599,12 @@ def _cmd_fmt(args: argparse.Namespace) -> int:
 
 
 def _cmd_show(args: argparse.Namespace) -> int:
+    if not args.path.exists():
+        found = _path_for_id(str(args.path), args.project)
+        if found is None:
+            print(f"anchor: no record file or ID: {args.path.as_posix()}", file=sys.stderr)
+            return EXIT_USAGE
+        args.path = found
     try:
         record = _read_record(args.path)
     except RecordFormatError as error:
@@ -609,6 +616,18 @@ def _cmd_show(args: argparse.Namespace) -> int:
     else:
         print(_render(record))
     return EXIT_OK
+
+
+def _path_for_id(text: str, start: Path) -> Path | None:
+    """Un ID como `dec_01…` → su archivo en `.anchor/records/` (o None)."""
+    try:
+        record_id = RecordId.parse(text)
+    except InvalidIdError:
+        return None
+    root = find_project_root(start)
+    if root is None:
+        return None
+    return next(iter(sorted(RecordStore(root).base.rglob(f"{record_id}.md"))), None)
 
 
 def _render(record: Record) -> str:
