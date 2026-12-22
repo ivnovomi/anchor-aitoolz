@@ -33,10 +33,10 @@ def parse_record(text: str) -> Record:
     try:
         return Record.model_validate({**data, "body": body})
     except ValidationError as error:
-        raise RecordFormatError(_describe(error)) from None
+        raise RecordFormatError(describe_validation_error(error)) from None
 
 
-def _describe(error: ValidationError) -> list[str]:
+def describe_validation_error(error: ValidationError) -> list[str]:
     """Un texto por problema: `campo.subcampo: mensaje`."""
     problems = []
     for problem in error.errors(include_url=False):

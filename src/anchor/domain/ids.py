@@ -33,6 +33,7 @@ class IdKind(StrEnum):
     TASK = "tsk"
     CHECKPOINT = "chk"
     SESSION = "ses"
+    EVENT = "evt"
 
 class InvalidIdError(ValueError):
     """El texto no es un identificador válido de ANCHOR."""

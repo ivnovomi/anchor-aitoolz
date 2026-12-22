@@ -2,6 +2,18 @@
 
 Comandos:
     anchor --version
+    anchor init [CARPETA]           crea `.anchor/` (no sobrescribe nada)
+    anchor doctor [CARPETA] [--json]  revisa todos los registros del proyecto
+    anchor propose TIPO TÍTULO ...  crea un registro en estado `proposed`
+    anchor accept|reject|archive ID [--reason TEXTO]
+    anchor supersede VIEJO NUEVO [--reason TEXTO]
+    anchor list [--status S] [--type T] [--json]   (anchor review = solo propuestas)
+    anchor log [--limit N] [--json]   historial de eventos
+
+Los comandos que trabajan sobre un proyecto lo buscan desde la carpeta actual
+hacia arriba (o desde --project). El actor sale de --actor, de la variable
+ANCHOR_ACTOR o, si no hay ninguna, es `human:owner`. Cada ejecución es una
+sesión nueva salvo que ANCHOR_SESSION indique una.
     anchor check RUTA... [--json]   valida archivos de registro o carpetas
     anchor show ARCHIVO [--json]    muestra un registro
     anchor fmt RUTA... [--check]    reescribe registros en su forma canónica
@@ -12,13 +24,24 @@ con --check), 2 mal uso.
 
 import argparse
 import json
+import os
+import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from anchor import __version__
 from anchor.domain.record import Record
+from anchor.domain.ids import InvalidIdError, RecordId
+from anchor.domain.lifecycle import TransitionError
+from anchor.domain.record import ACTOR_PATTERN, Status
+from anchor.services.records import RecordNotFoundError, RecordService, Session
+from anchor.store.doctor import Finding, run_doctor
+from anchor.store.event_log import EventLog
 from anchor.store.files import write_text_atomic
+from anchor.store.project import ProjectError, find_project_root, init_project, load_config
+from anchor.store.record_store import RecordStore, read_record_text
 from anchor.store.records import RecordFormatError, dump_record, parse_record
 
 EXIT_OK = 0
@@ -46,6 +69,60 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"anchor {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
 
+    init = commands.add_parser("init", help="create .anchor/ in a project folder")
+    init.add_argument("folder", nargs="?", type=Path, default=Path("."), metavar="FOLDER")
+    init.set_defaults(handler=_cmd_init)
+
+    doctor = commands.add_parser("doctor", help="check every record of the project")
+    doctor.add_argument("folder", nargs="?", type=Path, default=Path("."), metavar="FOLDER")
+    doctor.add_argument("--json", action="store_true", help="machine-readable output")
+    doctor.set_defaults(handler=_cmd_doctor)
+
+    # Opciones comunes a los comandos que trabajan dentro de un proyecto.
+    in_project = argparse.ArgumentParser(add_help=False)
+    in_project.add_argument("--project", type=Path, default=Path("."), metavar="FOLDER",
+                            help="project folder (default: search from the current folder)")
+    in_project.add_argument("--actor", default=None, help="who acts, e.g. human:owner")
+
+    propose = commands.add_parser("propose", parents=[in_project], help="create a proposed record")
+    propose.add_argument("type", metavar="TYPE", help="e.g. memory.decision, task.item")
+    propose.add_argument("title", metavar="TITLE")
+    body = propose.add_mutually_exclusive_group()
+    body.add_argument("--body", default="", help="Markdown body")
+    body.add_argument("--body-file", type=Path, help="read the Markdown body from a file")
+    propose.add_argument("--category")
+    propose.add_argument("--scope", action="append", default=[], help="repeat for several")
+    propose.add_argument("--importance", type=int, default=3, choices=range(1, 6))
+    propose.add_argument("--source", help="where this comes from (file, URL...)")
+    propose.set_defaults(handler=_cmd_propose)
+
+    for name, help_text in [("accept", "activate a proposed record"),
+                            ("reject", "reject a proposed record"),
+                            ("archive", "archive an active record")]:
+        command = commands.add_parser(name, parents=[in_project], help=help_text)
+        command.add_argument("id", metavar="ID")
+        command.add_argument("--reason")
+        command.set_defaults(handler=_cmd_transition, operation=name)
+
+    supersede = commands.add_parser("supersede", parents=[in_project], help="replace a record with another")
+    supersede.add_argument("old", metavar="OLD_ID")
+    supersede.add_argument("new", metavar="NEW_ID")
+    supersede.add_argument("--reason")
+    supersede.set_defaults(handler=_cmd_supersede)
+
+    for name, help_text in [("list", "list records"), ("review", "list proposed records")]:
+        listing = commands.add_parser(name, parents=[in_project], help=help_text)
+        if name == "list":
+            listing.add_argument("--status", choices=[str(s) for s in Status])
+        listing.add_argument("--type", dest="record_type", help="type or family, e.g. memory")
+        listing.add_argument("--json", action="store_true", help="machine-readable output")
+        listing.set_defaults(handler=_cmd_list, review=name == "review")
+
+    log = commands.add_parser("log", parents=[in_project], help="show the event history")
+    log.add_argument("--limit", type=int, default=20)
+    log.add_argument("--json", action="store_true", help="machine-readable output")
+    log.set_defaults(handler=_cmd_log)
+
     check = commands.add_parser("check", help="validate record files or folders")
     check.add_argument("paths", nargs="+", type=Path, metavar="PATH")
     check.add_argument("--json", action="store_true", help="machine-readable output")
@@ -62,6 +139,212 @@ def _build_parser() -> argparse.ArgumentParser:
     fmt.set_defaults(handler=_cmd_fmt)
 
     return parser
+
+
+# --- init y doctor -------------------------------------------------------------
+
+
+def _cmd_init(args: argparse.Namespace) -> int:
+    if not args.folder.is_dir():
+        print(f"anchor: folder not found: {args.folder}", file=sys.stderr)
+        return EXIT_USAGE
+
+    report = init_project(args.folder)
+    for path in report.created:
+        print(f"created  {path.as_posix()}")
+    if report.created:
+        print(f"\nANCHOR project ready ({len(report.created)} created, {len(report.kept)} already existed)")
+    else:
+        print("Nothing to do: .anchor/ is already complete.")
+    return EXIT_OK
+
+
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    root = find_project_root(args.folder)
+    if root is None:
+        print(f"anchor: no .anchor/ found in {args.folder.resolve()} or its parents; run `anchor init`", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        load_config(root)
+    except ProjectError as error:
+        print(f"anchor: {error}", file=sys.stderr)
+        return EXIT_INVALID
+
+    report = run_doctor(root)
+
+    def where(path: Path | None) -> str | None:
+        return path.relative_to(root).as_posix() if path else None
+
+    if args.json:
+        payload = {
+            "schema": "anchor.doctor/1",
+            "root": root.as_posix(),
+            "files": report.files,
+            "valid": report.valid,
+            "errors": report.errors,
+            "warnings": report.warnings,
+            "findings": [
+                {
+                    "severity": str(f.issue.severity),
+                    "code": f.issue.code,
+                    "message": f.issue.message,
+                    "record": str(f.issue.record) if f.issue.record else None,
+                    "path": where(f.path),
+                }
+                for f in report.findings
+            ],
+        }
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    else:
+        print(f"project  {root.as_posix()}")
+        print(f"records  {report.files} files, {report.valid} valid\n")
+        def subject_of(finding: Finding) -> str:
+            return where(finding.path) or str(finding.issue.record or "")
+
+        last_subject = None
+        # Ordenados por archivo (sorted es estable) para escribir cada uno una vez.
+        for finding in sorted(report.findings, key=subject_of):
+            subject = subject_of(finding)
+            if subject != last_subject:
+                print(subject)
+                last_subject = subject
+            label = "ERROR" if finding.issue.severity == "error" else "warn "
+            print(f"  {label}  [{finding.issue.code}] {finding.issue.message}")
+        if not report.findings:
+            print("No problems found.")
+        else:
+            print(f"\n{report.errors} errors, {report.warnings} warnings")
+
+    return EXIT_INVALID if report.errors else EXIT_OK
+
+
+# --- ciclo de vida -------------------------------------------------------------
+
+
+class _UsageError(Exception):
+    """Error de uso del CLI: se informa en stderr y se sale con código 2."""
+
+
+def _project_root(args: argparse.Namespace) -> Path:
+    root = find_project_root(args.project)
+    if root is None:
+        raise _UsageError(f"no .anchor/ found in {args.project.resolve()} or its parents; run `anchor init`")
+    try:
+        load_config(root)
+    except ProjectError as error:
+        raise _UsageError(str(error)) from None
+    return root
+
+
+def _service(args: argparse.Namespace) -> RecordService:
+    actor = args.actor or os.environ.get("ANCHOR_ACTOR") or "human:owner"
+    if not re.fullmatch(ACTOR_PATTERN, actor):
+        raise _UsageError(f"invalid actor {actor!r}: use human:<alias> or agent:<adapter>:<model>")
+    try:
+        session = Session.start(actor, os.environ.get("ANCHOR_SESSION") or None)
+    except (InvalidIdError, ValueError) as error:
+        raise _UsageError(f"invalid ANCHOR_SESSION: {error}") from None
+    return RecordService(_project_root(args), session)
+
+
+def _parse_id(text: str) -> RecordId:
+    try:
+        return RecordId.parse(text)
+    except InvalidIdError as error:
+        raise _UsageError(str(error)) from None
+
+
+def _run(action: Callable[[], int]) -> int:
+    """Ejecuta un comando traduciendo los errores esperados a mensajes y códigos."""
+    try:
+        return action()
+    except _UsageError as error:
+        print(f"anchor: {error}", file=sys.stderr)
+        return EXIT_USAGE
+    except (RecordNotFoundError, TransitionError) as error:
+        print(f"anchor: {error}", file=sys.stderr)
+        return EXIT_INVALID
+    except RecordFormatError as error:
+        print(f"anchor: {error}", file=sys.stderr)
+        return EXIT_INVALID
+    except OSError as error:
+        print(f"anchor: {error.filename}: {error.strerror}", file=sys.stderr)
+        return EXIT_USAGE
+
+
+def _cmd_propose(args: argparse.Namespace) -> int:
+    def action() -> int:
+        service = _service(args)
+        body = args.body_file.read_text(encoding="utf-8") if args.body_file else args.body
+        record = service.propose(
+            record_type=args.type, title=args.title, body=body, category=args.category,
+            scope=args.scope, importance=args.importance, source=args.source,
+        )
+        path = service.store.path_for(record).relative_to(service.store.root).as_posix()
+        print(f"proposed  {record.id}  {path}")
+        return EXIT_OK
+    return _run(action)
+
+
+def _cmd_transition(args: argparse.Namespace) -> int:
+    def action() -> int:
+        service = _service(args)
+        operation = getattr(service, args.operation)
+        record = operation(_parse_id(args.id), reason=args.reason)
+        print(f"{record.status:<10}  {record.id}  {record.title}")
+        return EXIT_OK
+    return _run(action)
+
+
+def _cmd_supersede(args: argparse.Namespace) -> int:
+    def action() -> int:
+        service = _service(args)
+        old, new = service.supersede(_parse_id(args.old), _parse_id(args.new), reason=args.reason)
+        print(f"superseded  {old.id}  {old.title}")
+        print(f"active      {new.id}  {new.title}")
+        return EXIT_OK
+    return _run(action)
+
+
+def _cmd_list(args: argparse.Namespace) -> int:
+    def action() -> int:
+        root = _project_root(args)
+        status = "proposed" if args.review else args.status
+        records = [item.record for item in RecordStore(root).load_all() if item.record is not None]
+        if status:
+            records = [r for r in records if r.status == status]
+        if args.record_type:
+            records = [r for r in records if r.type == args.record_type or r.type.startswith(args.record_type + ".")]
+        records.sort(key=lambda r: r.id)
+
+        if args.json:
+            rows = [{"id": str(r.id), "status": str(r.status), "type": r.type, "title": r.title} for r in records]
+            print(json.dumps(rows, indent=2, ensure_ascii=False))
+        elif not records:
+            print("No records." if not args.review else "No proposals waiting for review.")
+        else:
+            for r in records:
+                print(f"{r.id}  {r.status:<10}  {r.type:<18}  {r.title}")
+        return EXIT_OK
+    return _run(action)
+
+
+def _cmd_log(args: argparse.Namespace) -> int:
+    def action() -> int:
+        events, bad = EventLog(_project_root(args)).read_all()
+        shown = events[-args.limit :] if args.limit > 0 else events
+        if args.json:
+            print(json.dumps([e.model_dump(mode="json", by_alias=True) for e in shown], indent=2, ensure_ascii=False))
+        else:
+            for e in shown:
+                reason = f"  ({e.data['reason']})" if "reason" in e.data else ""
+                print(f"{e.ts:%Y-%m-%d %H:%M:%S}  {e.kind:<18}  {e.subject}  {e.actor}{reason}")
+            if not shown:
+                print("No events yet.")
+        for line in bad:
+            print(f"anchor: unreadable event {line.path.name}:{line.line}: {line.problem}", file=sys.stderr)
+        return EXIT_INVALID if bad else EXIT_OK
+    return _run(action)
 
 
 # --- check -------------------------------------------------------------------
@@ -134,17 +417,7 @@ def _check_file(path: Path) -> CheckResult:
 
 def _read_record(path: Path) -> Record:
     """Lee y valida un archivo. Los errores de lectura también son `RecordFormatError`."""
-    return parse_record(_read_text(path))
-
-
-def _read_text(path: Path) -> str:
-    try:
-        with path.open(encoding="utf-8", newline="") as file:  # sin traducir \r\n
-            return file.read()
-    except UnicodeDecodeError:
-        raise RecordFormatError(["file is not valid UTF-8"]) from None
-    except OSError as error:
-        raise RecordFormatError([f"cannot read file: {error.strerror}"]) from None
+    return parse_record(read_record_text(path))
 
 
 # --- fmt ---------------------------------------------------------------------
@@ -158,7 +431,7 @@ def _cmd_fmt(args: argparse.Namespace) -> int:
     changed = failed = 0
     for path in files:
         try:
-            original = _read_text(path)
+            original = read_record_text(path)
             canonical = dump_record(parse_record(original))
         except RecordFormatError as error:
             failed += 1

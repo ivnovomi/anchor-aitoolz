@@ -142,3 +142,48 @@ def test_fmt_skips_invalid_records(capsys: pytest.CaptureFixture[str]) -> None:
     assert code == EXIT_INVALID
     assert out.count("FAIL") == 2  # el del nombre de archivo es válido para fmt
     assert "3 invalid" not in out
+
+
+# --- ciclo de vida -----------------------------------------------------------
+
+
+def test_lifecycle_from_the_cli(capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANCHOR_ACTOR", "human:tester")
+    assert main(["init", str(tmp_path)]) == EXIT_OK
+    project = ["--project", str(tmp_path)]
+    capsys.readouterr()
+
+    assert main(["propose", "memory.decision", "Usar uv", "--importance", "4", *project]) == EXIT_OK
+    record_id = capsys.readouterr().out.split()[1]
+
+    assert main(["review", *project]) == EXIT_OK
+    assert record_id in capsys.readouterr().out
+
+    assert main(["accept", record_id, "--reason", "revisado", *project]) == EXIT_OK
+    assert "active" in capsys.readouterr().out
+
+    assert main(["review", *project]) == EXIT_OK
+    assert "No proposals" in capsys.readouterr().out
+
+    assert main(["accept", record_id, *project]) == EXIT_INVALID  # ya está activo
+    assert "expected proposed" in capsys.readouterr().err
+
+    assert main(["log", "--json", *project]) == EXIT_OK
+    events = json.loads(capsys.readouterr().out)
+    assert [e["kind"] for e in events] == ["record.proposed", "record.accepted"]
+    assert {e["actor"] for e in events} == {"human:tester"}
+    assert events[1]["data"]["reason"] == "revisado"
+
+
+def test_cli_usage_errors(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    main(["init", str(tmp_path)])
+    capsys.readouterr()
+    project = ["--project", str(tmp_path)]
+
+    assert main(["accept", "no-es-un-id", *project]) == EXIT_USAGE
+    assert main(["propose", "task.item", "x", "--actor", "robot", *project]) == EXIT_USAGE
+    assert main(["propose", "task.item", "x", "--body-file", "no/existe.md", *project]) == EXIT_USAGE
+    err = capsys.readouterr().err
+    assert "prefix is missing" in err
+    assert "invalid actor" in err
+    assert "existe.md" in err

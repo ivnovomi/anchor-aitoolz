@@ -22,7 +22,7 @@ from anchor.domain.ids import IdKind, RecordId
 RECORD_SCHEMA = "anchor.record/1"
 
 _TYPE_PATTERN = r"^[a-z]+(\.[a-z][a-z_]*)+$"
-_ACTOR_PATTERN = (
+ACTOR_PATTERN = (
     r"^(human:[^:\s]+"
     r"|agent:[^:\s]+:\S+"
     r"|plugin:[^:\s]+"
@@ -64,7 +64,7 @@ class _Frozen(BaseModel):
 
 
 class Provenance(_Frozen):
-    actor: Annotated[str, Field(pattern=_ACTOR_PATTERN)]
+    actor: Annotated[str, Field(pattern=ACTOR_PATTERN)]
     session: Id | None = None
     source: str | None = None
 
