@@ -1,0 +1,21 @@
+# Finales de línea: LF en todo el texto, en todas las plataformas.
+# ANCHOR detecta cambios por hash de contenido: si un mismo archivo tiene
+# CRLF en Windows y LF en Linux, el hash cambia sin que cambie el contenido.
+# Esta regla tiene prioridad sobre core.autocrlf de cada máquina.
+* text=auto eol=lf
+
+# Scripts de Windows que necesitan CRLF para ejecutarse correctamente.
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+
+# Binarios: sin conversión ni diff textual.
+*.sqlite  binary
+*.db      binary
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.gif     binary
+*.ico     binary
+*.pdf     binary
+*.zip     binary
+*.whl     binary
