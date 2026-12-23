@@ -40,6 +40,7 @@ from pathlib import Path
 
 from anchor import __version__
 from anchor.domain.record import Record
+from anchor.domain.event import EventKind
 from anchor.domain.ids import InvalidIdError, RecordId
 from anchor.domain.lifecycle import TransitionError
 from anchor.domain.integrity import Issue, Severity
@@ -156,6 +157,14 @@ def _build_parser() -> argparse.ArgumentParser:
     recover.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS, help="size limit of the text report")
     recover.add_argument("--json", action="store_true", help="machine-readable output")
     recover.set_defaults(handler=_cmd_recover)
+
+    context = commands.add_parser("context", parents=[in_project],
+                                  help="what to know before touching some files or doing a task")
+    context.add_argument("files", nargs="*", metavar="FILE", help="files about to be read or changed")
+    context.add_argument("--task", help="a task ID, or a short description of the work")
+    context.add_argument("--budget", type=int, default=4000, help="size limit in estimated tokens (default 4000)")
+    context.add_argument("--json", action="store_true", help="machine-readable output (anchor.context/1)")
+    context.set_defaults(handler=_cmd_context)
 
     checkpoint = commands.add_parser("checkpoint", parents=[in_project], help="record the state at the end of a session")
     summary = checkpoint.add_mutually_exclusive_group()
@@ -506,6 +515,24 @@ def _cmd_recover(args: argparse.Namespace) -> int:
             print(json.dumps(recover_json(state, now), indent=2, ensure_ascii=False))
         else:
             print(render_recover(state, now, max_chars=args.max_chars), end="")
+        return EXIT_OK
+    return _run(action)
+
+
+def _cmd_context(args: argparse.Namespace) -> int:
+    from anchor.context.engine import ContextError, build, delivery_data, render
+
+    def action() -> int:
+        service = _service(args)
+        try:
+            package = build(service.store.root, files=args.files, task=args.task, budget=args.budget)
+        except ContextError as error:
+            raise _UsageError(str(error)) from None
+        service.log_event(EventKind.CONTEXT_DELIVERED, delivery_data(package))
+        if args.json:
+            print(json.dumps(package.to_json(), indent=2, ensure_ascii=False))
+        else:
+            print(render(package), end="")
         return EXIT_OK
     return _run(action)
 

@@ -3,7 +3,8 @@
 Herramientas acotadas, para que el agente trabaje con la memoria del proyecto
 sin pasar por la shell:
 
-- `anchor_recover`, `anchor_query` y `anchor_show` solo leen.
+- `anchor_recover`, `anchor_query`, `anchor_show` y `anchor_context` solo leen
+  registros (`anchor_context` anota en el log qué entregó, FR-404).
 - `anchor_propose`, `anchor_task` y `anchor_checkpoint` escriben, pero nunca
   deciden: lo propuesto nace `proposed` y solo una persona lo acepta; una
   tarea llega como mucho a `done_claimed` y solo una persona la cierra.
@@ -25,6 +26,8 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from anchor.context.engine import ContextError, build, delivery_data, render
+from anchor.domain.event import EventKind
 from anchor.domain.ids import InvalidIdError, RecordId
 from anchor.domain.lifecycle import TransitionError
 from anchor.domain.record import ACTOR_PATTERN, TaskState
@@ -36,7 +39,8 @@ from anchor.store.record_store import RecordStore
 
 INSTRUCTIONS = """\
 ANCHOR is this project's memory: decisions, constraints and tasks stored as text in .anchor/.
-- Decisions in force are binding. Before deciding something architectural, search with anchor_query.
+- Decisions in force are binding. Before changing files, call anchor_context with them to get the decisions and constraints that apply.
+- Before deciding something architectural, search with anchor_query.
 - Record new decisions and tasks with anchor_propose. They start as proposed; only the user can accept them.
 - At the end of a work session, save the state with anchor_checkpoint.
 """
@@ -85,6 +89,21 @@ def build_server(start: Path, actor: str) -> MCPServer:
         """The project's current state: Git, the last checkpoint and what changed since, decisions
         and constraints in force, open tasks and proposals waiting for review."""
         return render_recover(gather(project.root()), datetime.now(UTC), max_chars=max(1000, min(max_chars, 10_000)))
+
+    @server.tool(annotations=_READ_ONLY)
+    def anchor_context(files: list[str] | None = None, task: str | None = None, budget: int = 4000) -> str:
+        """What you must know before changing some files or doing a task: the constraints and
+        decisions in force that apply to them (always included), the task, pending proposals that
+        touch those files, and related records, with citations. Call it before editing files.
+        `files` are paths relative to the project; `task` is a task ID or a short description;
+        `budget` is a size limit in estimated tokens."""
+        service = project.service()
+        try:
+            package = build(service.store.root, files=files or [], task=task, budget=budget)
+        except ContextError as error:
+            raise ToolError(str(error)) from None
+        service.log_event(EventKind.CONTEXT_DELIVERED, delivery_data(package))
+        return render(package)
 
     @server.tool(annotations=_READ_ONLY)
     def anchor_query(question: str, limit: int = 8, include_archived: bool = False) -> str:

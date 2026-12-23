@@ -169,6 +169,12 @@ class RecordService:
         self._write(changes, EventKind.RECORD_SUPERSEDED, now, reason)
         return old_after, new_after
 
+    def log_event(self, kind: EventKind, data: dict[str, JsonValue]) -> None:
+        """Un evento sin registro cambiado (por ejemplo `context.delivered`, FR-404)."""
+        self.events.append(
+            Event.new(kind=kind, actor=self.session.actor, session=self.session.id, data=data, now=self._now())
+        )
+
     # --- Internos -------------------------------------------------------------
 
     def _transition(

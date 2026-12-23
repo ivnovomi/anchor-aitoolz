@@ -42,6 +42,7 @@ _NOT_ENABLED = (
 _HOW_TO_USE = """\
 How to work with ANCHOR in this session:
 - The records in .anchor/ are the project's memory. Decisions "in force" are binding; do not contradict them without asking the user.
+- Before changing files, get what applies to them: the `anchor_context` tool, or `anchor context <file>...`. It lists the decisions and constraints that cover those files.
 - Before deciding something architectural, search first: `anchor query "<question>"`.
 - Record decisions and tasks with `anchor propose <type> "<title>" --body "..."`. They start as proposed; only the user accepts them. Never run `anchor accept` unless the user explicitly says so.
 - When you start, finish or get blocked on a task recorded in ANCHOR, update it: `anchor task <id> start|done|block --reason "..."`. `done` only records that you say it is done; the user confirms and closes it. Never run `anchor task <id> close` unless the user explicitly says so.

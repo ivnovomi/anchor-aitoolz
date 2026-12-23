@@ -50,7 +50,7 @@ def tool_names(root: Path) -> set[str]:
 def test_tools_offered_and_no_way_to_accept(project: Path) -> None:
     names = tool_names(project)
 
-    assert names == {"anchor_recover", "anchor_query", "anchor_show", "anchor_propose", "anchor_task", "anchor_checkpoint"}
+    assert names == {"anchor_recover", "anchor_context", "anchor_query", "anchor_show", "anchor_propose", "anchor_task", "anchor_checkpoint"}
     assert not any("accept" in name or "reject" in name for name in names)
 
 
@@ -122,3 +122,15 @@ def test_task_progress_but_no_closing(project: Path) -> None:
     assert error and "unknown action" in text
     error, text = call(project, "anchor_task", record_id="tsk_nope", action="start")
     assert error
+
+
+def test_context_for_files(project: Path) -> None:
+    service = RecordService(project, Session.start("human:owner"))
+    store = service.accept(service.propose(record_type="memory.decision", title="Escritura atómica",
+                                           scope=["code:src/anchor/store/**"]).id)
+
+    error, text = call(project, "anchor_context", files=["src/anchor/store/records.py"])
+    assert not error and str(store.id) in text and "Usar uv para gestionar Python" in text
+
+    error, text = call(project, "anchor_context")
+    assert error and "say what the context is for" in text

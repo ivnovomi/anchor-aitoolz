@@ -26,7 +26,7 @@ That's it. The plugin brings its own `anchor` command (`bin/`): it uses ANCHOR i
 | `/anchor:recover` | Where things stand. |
 | `/anchor:review` | Accept or reject proposals, and confirm finished tasks, with buttons in the chat. The agent offers it by itself when something is waiting. |
 | `/anchor:checkpoint` | Save the session's state for the next one. |
-| **MCP server** `anchor` | Tools for the agent: `anchor_recover`, `anchor_query`, `anchor_show`, `anchor_propose`, `anchor_task`, `anchor_checkpoint`. There is deliberately no tool to accept, reject or close a task: the agent can say a task is done, and you confirm it. |
+| **MCP server** `anchor` | Tools for the agent: `anchor_recover`, `anchor_context` (the decisions and constraints that apply to the files it is about to change), `anchor_query`, `anchor_show`, `anchor_propose`, `anchor_task`, `anchor_checkpoint`. There is deliberately no tool to accept, reject or close a task: the agent can say a task is done, and you confirm it. |
 
 ## What it does not do yet
 

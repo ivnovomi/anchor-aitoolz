@@ -171,7 +171,7 @@ flowchart LR
 | ✅ | **Search index** | SQLite + full-text search: `anchor query "which python version?"` |
 | ✅ | **Recovery** | `anchor recover` and `anchor checkpoint`: a briefing at every session start, with what happened, what is half done and which decisions rule |
 | 🔨 | **Claude Code plugin** (alpha) | Install once, run `/anchor:start`. The briefing is injected automatically at session start and after every compaction. See [`plugins/anchor`](plugins/anchor/) |
-| 🔜 | **Context engine** | Context packages with a token budget and citations, so the agent never reads the whole folder |
+| 🔨 | **Context engine** | `anchor context <file>` and the MCP tool `anchor_context`: only the decisions and constraints that apply to the files at hand, with citations, within a token budget. Graph traversal and automatic injection before edits come next |
 | 🔨 | **MCP server** | `anchor mcp` over stdio: recover, query, show, propose and checkpoint as agent tools. Accepting stays human |
 | 🔜 | **Codex** | The same experience in Codex |
 | 🔜 | **Guardian** | File protection levels (L0–L4) with an honest report of what is really enforced |
