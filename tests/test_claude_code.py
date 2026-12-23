@@ -104,7 +104,7 @@ def test_proposed_tasks_count_as_waiting_for_review(project: Path) -> None:
     text = payload["hookSpecificOutput"]["additionalContext"]
 
     assert payload["systemMessage"].endswith("1 open tasks · 2 waiting for review")
-    assert "Waiting for human review (1)" in text and "+ the 1 proposed tasks above (2 in all)" in text
+    assert "Waiting for human review (1)" in text and "+ 1 of the tasks above (proposed, or done to confirm): 2 in all" in text
 
 
 def test_new_session_offers_to_review_pending_proposals(project: Path) -> None:
@@ -112,7 +112,7 @@ def test_new_session_offers_to_review_pending_proposals(project: Path) -> None:
 
     text = context(session_start(hook_input(project), {}, NOW))
 
-    assert "1 proposals are waiting for the user's review. Offer to review them, once in this session." in text
+    assert "1 items are waiting for the user's review (proposals, or tasks to confirm as done). Offer to review them, once in this session." in text
     assert "`AskUserQuestion`" in text and "`/anchor:review`" in text
 
 
@@ -218,17 +218,38 @@ def run_launcher(tmp_path: Path, path_dirs: list[Path], *args: str) -> subproces
     return subprocess.run([SH, str(PLUGIN / "bin" / "anchor"), *args], env=env, capture_output=True, text=True, check=False)
 
 
+def fake_program(folder: Path, name: str) -> None:
+    folder.mkdir(exist_ok=True)
+    program = folder / name
+    program.write_text(f"#!/bin/sh\necho {name} \"$@\"\n", encoding="utf-8")
+    program.chmod(0o755)
+
+
 @pytest.mark.skipif(SH is None or os.name == "nt", reason="needs a POSIX sh with a POSIX PATH")
-def test_launcher_prefers_an_installed_anchor(tmp_path: Path) -> None:
-    installed = tmp_path / "installed"
-    installed.mkdir()
-    fake = installed / "anchor"
-    fake.write_text("#!/bin/sh\necho installed \"$@\"\n", encoding="utf-8")
-    fake.chmod(0o755)
+def test_launcher_runs_the_pinned_version_even_with_anchor_installed(tmp_path: Path) -> None:
+    # Una copia instalada con `uv tool install` no se actualiza sola: si
+    # ganara, el plugin quedaría con un CLI viejo que no lee registros nuevos.
+    fake_program(tmp_path / "installed", "anchor")
+    fake_program(tmp_path / "uv", "uvx")
+    ref = (PLUGIN / "cli-version").read_text(encoding="utf-8").strip()
 
-    result = run_launcher(tmp_path, [PLUGIN / "bin", installed, Path("/usr/bin"), Path("/bin")], "--version")
+    result = run_launcher(tmp_path, [PLUGIN / "bin", tmp_path / "installed", tmp_path / "uv", Path("/usr/bin"), Path("/bin")],
+                          "--version")
 
-    assert result.stdout.strip() == "installed --version"
+    source = f"git+https://github.com/ivnovomi/anchor-aitoolz@{ref}"
+    assert result.stdout.strip() == f"uvx --offline --from {source} anchor --version"
+    assert (tmp_path / "data" / f"cli-ready-{ref}").exists()
+
+
+@pytest.mark.skipif(SH is None or os.name == "nt", reason="needs a POSIX sh with a POSIX PATH")
+def test_launcher_uses_an_installed_anchor_only_without_uv(tmp_path: Path) -> None:
+    if shutil.which("uvx", path="/usr/bin:/bin"):
+        pytest.skip("uvx is installed system-wide here")
+    fake_program(tmp_path / "installed", "anchor")
+
+    result = run_launcher(tmp_path, [PLUGIN / "bin", tmp_path / "installed", Path("/usr/bin"), Path("/bin")], "--version")
+
+    assert result.stdout.strip() == "anchor --version"
 
 
 @pytest.mark.skipif(SH is None or os.name == "nt", reason="needs a POSIX sh with a POSIX PATH")

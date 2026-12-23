@@ -4,6 +4,7 @@ id: tsk_01MAFQYFJFDRF366HPECA6XPQV
 type: task.item
 title: "anchor recover y anchor checkpoint (FR-701, FR-702, FR-603)"
 status: proposed
+state: done_claimed
 verification: unverified
 confidence: 1.0
 importance: 5
@@ -16,7 +17,7 @@ provenance:
 valid_from: null
 valid_to: null
 created_at: 2026-12-22T20:44:06.095231Z
-updated_at: 2026-12-22T20:44:06.095231Z
+updated_at: 2026-12-23T07:28:09.853546Z
 supersedes: []
 superseded_by: null
 links: []

@@ -44,6 +44,7 @@ How to work with ANCHOR in this session:
 - The records in .anchor/ are the project's memory. Decisions "in force" are binding; do not contradict them without asking the user.
 - Before deciding something architectural, search first: `anchor query "<question>"`.
 - Record decisions and tasks with `anchor propose <type> "<title>" --body "..."`. They start as proposed; only the user accepts them. Never run `anchor accept` unless the user explicitly says so.
+- When you start, finish or get blocked on a task recorded in ANCHOR, update it: `anchor task <id> start|done|block --reason "..."`. `done` only records that you say it is done; the user confirms and closes it. Never run `anchor task <id> close` unless the user explicitly says so.
 - At the end of the session, or when the user wraps up, run `anchor checkpoint --summary "<what was done, what is next>"`.
 - In your first reply of this session, say in one short line that you have ANCHOR's briefing, and mention anything in it that needs the user (changes made outside ANCHOR, proposals waiting for review).
 """
@@ -51,7 +52,7 @@ How to work with ANCHOR in this session:
 # Solo al empezar una sesión nueva: tras compactar, reanudar o `/clear` el
 # agente puede haberlo ofrecido ya, y ofrecerlo otra vez sería insistir.
 _REVIEW_OFFER = """\
-- {count} proposals are waiting for the user's review. Offer to review them, once in this session. If the user's first message asks for something, do that first and make the offer at the end of that reply; otherwise make it right away. If you have a tool for multiple-choice questions (in Claude Code, `AskUserQuestion`), ask with it, with two options in the user's language: review now, or later. If they choose now, follow the `/anchor:review` skill. If they choose later, or ignore it, do not offer again in this session.
+- {count} items are waiting for the user's review (proposals, or tasks to confirm as done). Offer to review them, once in this session. If the user's first message asks for something, do that first and make the offer at the end of that reply; otherwise make it right away. If you have a tool for multiple-choice questions (in Claude Code, `AskUserQuestion`), ask with it, with two options in the user's language: review now, or later. If they choose now, follow the `/anchor:review` skill. If they choose later, or ignore it, do not offer again in this session.
 """
 
 _HEADERS = {

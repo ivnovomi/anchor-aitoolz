@@ -24,9 +24,9 @@ That's it. The plugin brings its own `anchor` command (`bin/`): it uses ANCHOR i
 | **SessionStart hook** | Injects `anchor recover` at startup, on resume, after `/clear` and after compaction. In a project without `.anchor/` it only suggests `/anchor:start`, and creates nothing. |
 | `/anchor:start` | Creates `.anchor/` and proposes the decisions your repository already documents. |
 | `/anchor:recover` | Where things stand. |
-| `/anchor:review` | Accept or reject proposals from the chat. |
+| `/anchor:review` | Accept or reject proposals, and confirm finished tasks, with buttons in the chat. The agent offers it by itself when something is waiting. |
 | `/anchor:checkpoint` | Save the session's state for the next one. |
-| **MCP server** `anchor` | Tools for the agent: `anchor_recover`, `anchor_query`, `anchor_show`, `anchor_propose`, `anchor_checkpoint`. There is deliberately no tool to accept or reject: that stays with you. |
+| **MCP server** `anchor` | Tools for the agent: `anchor_recover`, `anchor_query`, `anchor_show`, `anchor_propose`, `anchor_task`, `anchor_checkpoint`. There is deliberately no tool to accept, reject or close a task: the agent can say a task is done, and you confirm it. |
 
 ## What it does not do yet
 

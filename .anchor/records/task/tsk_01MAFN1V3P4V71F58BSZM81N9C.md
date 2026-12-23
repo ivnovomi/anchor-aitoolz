@@ -4,6 +4,7 @@ id: tsk_01MAFN1V3P4V71F58BSZM81N9C
 type: task.item
 title: Índice SQLite con búsqueda de texto completo (FR-004)
 status: proposed
+state: done_claimed
 verification: unverified
 confidence: 1.0
 importance: 4
@@ -16,7 +17,7 @@ provenance:
 valid_from: null
 valid_to: null
 created_at: 2026-12-22T19:53:30.486569Z
-updated_at: 2026-12-22T19:53:30.486569Z
+updated_at: 2026-12-23T07:28:10.548303Z
 supersedes: []
 superseded_by: null
 links: []

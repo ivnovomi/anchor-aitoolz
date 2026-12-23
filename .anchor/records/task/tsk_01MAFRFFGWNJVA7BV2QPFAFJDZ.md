@@ -4,6 +4,7 @@ id: tsk_01MAFRFFGWNJVA7BV2QPFAFJDZ
 type: task.item
 title: "Plugin de Claude Code: hook SessionStart y skills /anchor:* (FR-903, FR-907, FR-908)"
 status: proposed
+state: done_claimed
 verification: unverified
 confidence: 1.0
 importance: 5
@@ -16,7 +17,7 @@ provenance:
 valid_from: null
 valid_to: null
 created_at: 2026-12-22T20:53:23.100029Z
-updated_at: 2026-12-22T20:53:23.100029Z
+updated_at: 2026-12-23T07:28:10.202172Z
 supersedes: []
 superseded_by: null
 links: []

@@ -18,7 +18,7 @@ from pydantic import JsonValue, ValidationError
 from anchor.domain import lifecycle
 from anchor.domain.event import Event, EventKind
 from anchor.domain.ids import IdKind, RecordId
-from anchor.domain.record import Record, Status, expected_kind
+from anchor.domain.record import Record, Status, TaskState, expected_kind
 from anchor.index.sqlite_index import RecordIndex
 from anchor.store.event_log import EventLog, content_hash
 from anchor.store.record_store import RecordStore, read_record_text
@@ -145,6 +145,22 @@ class RecordService:
     def archive(self, record_id: RecordId, reason: str | None = None) -> Record:
         return self._transition(record_id, lifecycle.archive, EventKind.RECORD_ARCHIVED, reason)
 
+    def move_task(self, record_id: RecordId, state: TaskState, reason: str | None = None) -> Record:
+        """Cambia el estado de trabajo de una tarea (FR-601). Lo puede hacer un agente:
+        como mucho llega a `done_claimed`, que no cierra nada."""
+        return self._transition(
+            record_id, lambda record, now: lifecycle.move_task(record, state, now), EventKind.TASK_TRANSITION, reason
+        )
+
+    def close_task(self, record_id: RecordId, reason: str | None = None) -> Record:
+        """Confirma que una tarea está hecha y la archiva. Solo un humano: lo que
+        declara un agente se queda en `done_claimed` hasta que alguien lo confirme."""
+        if not self.session.actor.startswith("human:"):
+            raise lifecycle.TransitionError(
+                f"only a human can close a task ({self.session.actor} can mark it done; the user confirms)"
+            )
+        return self._transition(record_id, lifecycle.close_task, EventKind.RECORD_ARCHIVED, reason)
+
     def supersede(self, old_id: RecordId, new_id: RecordId, reason: str | None = None) -> tuple[Record, Record]:
         now = self._now()
         old, new = self.get(old_id), self.get(new_id)
@@ -185,6 +201,8 @@ class RecordService:
                 "after_hash": content_hash(dump_record(after)),
                 "status": str(after.status),
             }
+            if after.state is not None:
+                data["state"] = str(after.state)
             if reason:
                 data["reason"] = reason
             data.update(extra or {})

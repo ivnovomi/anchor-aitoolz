@@ -114,7 +114,7 @@ El CLI sigue siendo la interfaz completa para humanos avanzados, scripts e integ
 
 | ID | Requisito | Prio |
 |---|---|---|
-| FR-601 | Tareas, hitos, bloqueos y dependencias con estados `todo`, `in_progress`, `blocked`, `done_claimed`, `done_verified`. | MVP |
+| FR-601 | Tareas, hitos, bloqueos y dependencias con estados `todo`, `in_progress`, `blocked`, `done_claimed`, `done_verified`. Estado (2026-12-23): el estado de trabajo es un campo `state` aparte del ciclo de vida (`status`), solo en tareas; sin él, la tarea está en `todo`. `anchor task <id> start\|block\|done\|reopen` (y `anchor_task` por MCP) lo mueve, con un evento `task.transition`; un agente llega como mucho a `done_claimed`. `anchor task <id> close` archiva la tarea y **solo lo puede hacer un humano**; `/anchor:review` lo pregunta con botones. Hitos y dependencias, pendientes. | MVP |
 | FR-602 | **`done_verified` solo se alcanza con evidencia generada por ANCHOR:** ejecución de un comando de verificación declarado en la tarea (tests), con código de salida, hash de la salida y SHA de commit o hash del árbol. Lo que declare un agente solo produce `done_claimed`. | MVP |
 | FR-603 | Instantánea del estado del repositorio (rama, archivos modificados, último commit) desde el CLI de Git, si Git existe. | MVP |
 

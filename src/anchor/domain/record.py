@@ -50,6 +50,21 @@ class Status(StrEnum):
     REJECTED = "rejected"
 
 
+class TaskState(StrEnum):
+    """Estado de trabajo de una tarea (FR-601), aparte de su ciclo de vida.
+
+    `status` dice si se acordó que la tarea existe; `state`, cuánto se ha
+    avanzado. `done_claimed` es lo más lejos que llega lo que declara un
+    agente; `done_verified` necesita evidencia generada por ANCHOR (FR-602).
+    """
+
+    TODO = "todo"
+    IN_PROGRESS = "in_progress"
+    BLOCKED = "blocked"
+    DONE_CLAIMED = "done_claimed"
+    DONE_VERIFIED = "done_verified"
+
+
 class Verification(StrEnum):
     UNVERIFIED = "unverified"
     DOCUMENTED = "documented"
@@ -103,6 +118,9 @@ class Record(_Frozen):
     type: Annotated[str, Field(pattern=_TYPE_PATTERN)]
     title: Annotated[str, Field(min_length=1, max_length=200)]
     status: Status
+    # Solo en tareas. Sin él, una tarea está en `todo` (los archivos anteriores
+    # a FR-601 no lo tienen y se leen igual).
+    state: TaskState | None = None
     verification: Verification = Verification.UNVERIFIED
     confidence: Annotated[float, Field(ge=0.0, le=1.0, allow_inf_nan=False)] = 1.0
     importance: Annotated[int, Field(ge=1, le=5)] = 3
@@ -118,6 +136,13 @@ class Record(_Frozen):
     links: list[Link] = []
     body: str = ""
 
+    @property
+    def task_state(self) -> TaskState | None:
+        """El estado de trabajo de una tarea (`todo` si no tiene); `None` si no es una tarea."""
+        if not self.type.startswith("task."):
+            return None
+        return self.state or TaskState.TODO
+
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
         if self.id.kind != expected_kind(self.type):
@@ -125,6 +150,8 @@ class Record(_Frozen):
                 f"id prefix {self.id.kind!s} does not match type {self.type!r} "
                 f"(expected {expected_kind(self.type)!s})"
             )
+        if self.state is not None and not self.type.startswith("task."):
+            raise ValueError(f"state is only allowed on tasks, not on {self.type!r}")
         if self.updated_at < self.created_at:
             raise ValueError("updated_at is earlier than created_at")
         if self.valid_from and self.valid_to and self.valid_to < self.valid_from:

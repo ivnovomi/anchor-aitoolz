@@ -4,8 +4,9 @@ Herramientas acotadas, para que el agente trabaje con la memoria del proyecto
 sin pasar por la shell:
 
 - `anchor_recover`, `anchor_query` y `anchor_show` solo leen.
-- `anchor_propose` y `anchor_checkpoint` escriben, pero nunca deciden: lo
-  propuesto nace `proposed` y solo una persona lo acepta.
+- `anchor_propose`, `anchor_task` y `anchor_checkpoint` escriben, pero nunca
+  deciden: lo propuesto nace `proposed` y solo una persona lo acepta; una
+  tarea llega como mucho a `done_claimed` y solo una persona la cierra.
 
 **No hay `accept` ni `reject` por MCP, a propósito.** Aceptar es cosa del
 humano, con `/anchor:review` o el CLI.
@@ -24,10 +25,12 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from anchor.domain.record import ACTOR_PATTERN
+from anchor.domain.ids import InvalidIdError, RecordId
+from anchor.domain.lifecycle import TransitionError
+from anchor.domain.record import ACTOR_PATTERN, TaskState
 from anchor.index.sqlite_index import RecordIndex
 from anchor.recovery.report import checkpoint_content, gather, render_recover
-from anchor.services.records import RecordService, Session
+from anchor.services.records import RecordNotFoundError, RecordService, Session
 from anchor.store.project import find_project_root
 from anchor.store.record_store import RecordStore
 
@@ -42,6 +45,10 @@ _NOT_ENABLED = (
     "This project does not use ANCHOR yet (no .anchor/ folder). Do not create one on your own: "
     "if the user wants project memory, suggest the /anchor:start command."
 )
+# Sin `close`: confirmar que una tarea está hecha es del humano.
+_TASK_MOVES = {"start": TaskState.IN_PROGRESS, "block": TaskState.BLOCKED,
+               "done": TaskState.DONE_CLAIMED, "reopen": TaskState.IN_PROGRESS}
+
 _READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 _WRITES = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
 
@@ -129,6 +136,21 @@ def build_server(start: Path, actor: str) -> MCPServer:
         except ValueError as error:  # validación del registro (tipo, importancia…)
             raise ToolError(f"invalid proposal: {error}") from None
         return f"proposed {record.id}: {record.title}\nThe user can review it with /anchor:review."
+
+    @server.tool(annotations=_WRITES)
+    def anchor_task(record_id: str, action: str, note: str | None = None) -> str:
+        """Update a task's progress: `start`, `block`, `done` or `reopen`. Use `done` when you have
+        finished a task: it is recorded as done but unverified, and the user confirms and closes it
+        (you cannot close it). `note` says why, for example what was done or what blocks it."""
+        state = _TASK_MOVES.get(action.strip().lower())
+        if state is None:
+            raise ToolError(f"unknown action {action!r}: use start, block, done or reopen")
+        try:
+            record = project.service().move_task(RecordId.parse(record_id.strip()), state, reason=note)
+        except (InvalidIdError, RecordNotFoundError, TransitionError) as error:
+            raise ToolError(str(error)) from None
+        follow_up = "\nThe user can confirm and close it with /anchor:review." if state is TaskState.DONE_CLAIMED else ""
+        return f"{record.id} is now {record.task_state}: {record.title}{follow_up}"
 
     @server.tool(annotations=_WRITES)
     def anchor_checkpoint(summary: str) -> str:

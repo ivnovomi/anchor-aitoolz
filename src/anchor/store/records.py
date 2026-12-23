@@ -51,6 +51,10 @@ def dump_record(record: Record) -> str:
     Se escriben todos los campos, en el orden del modelo, para que dos
     escrituras del mismo registro sean idénticas byte a byte. El cuerpo va
     tal cual tras el frontmatter.
+
+    Excepción: `state` solo se escribe si existe (solo lo tienen las tareas),
+    para que los registros anteriores a FR-601 no cambien ni un byte.
     """
-    data = record.model_dump(mode="json", by_alias=True, exclude={"body"})
+    exclude = {"body"} if record.state is not None else {"body", "state"}
+    data = record.model_dump(mode="json", by_alias=True, exclude=exclude)
     return f"---\n{dump_mapping(data)}---\n{record.body}"

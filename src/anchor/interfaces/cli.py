@@ -43,9 +43,9 @@ from anchor.domain.record import Record
 from anchor.domain.ids import InvalidIdError, RecordId
 from anchor.domain.lifecycle import TransitionError
 from anchor.domain.integrity import Issue, Severity
-from anchor.domain.record import ACTOR_PATTERN, Status
+from anchor.domain.record import ACTOR_PATTERN, Status, TaskState
 from anchor.index.sqlite_index import RecordIndex
-from anchor.recovery.report import DEFAULT_MAX_CHARS, checkpoint_content, gather, recover_json, render_recover
+from anchor.recovery.report import DEFAULT_MAX_CHARS, checkpoint_content, gather, needs_review, recover_json, render_recover
 from anchor.services.records import RecordNotFoundError, RecordService, Session
 from anchor.store.doctor import Finding, run_doctor
 from anchor.store.event_log import EventLog
@@ -113,6 +113,13 @@ def _build_parser() -> argparse.ArgumentParser:
         command.add_argument("id", metavar="ID")
         command.add_argument("--reason")
         command.set_defaults(handler=_cmd_transition, operation=name)
+
+    task = commands.add_parser("task", parents=[in_project], help="move a task: start, block, done, reopen or close")
+    task.add_argument("id", metavar="ID")
+    task.add_argument("action", choices=list(_TASK_ACTIONS), metavar="ACTION",
+                      help="start, block, done (claimed, not verified), reopen, or close (a human confirms it is done)")
+    task.add_argument("--reason")
+    task.set_defaults(handler=_cmd_task)
 
     supersede = commands.add_parser("supersede", parents=[in_project], help="replace a record with another")
     supersede.add_argument("old", metavar="OLD_ID")
@@ -350,6 +357,29 @@ def _cmd_transition(args: argparse.Namespace) -> int:
     return _run(action)
 
 
+_TASK_ACTIONS = {
+    "start": TaskState.IN_PROGRESS,
+    "block": TaskState.BLOCKED,
+    "done": TaskState.DONE_CLAIMED,
+    "reopen": TaskState.IN_PROGRESS,
+    "close": None,
+}
+
+
+def _cmd_task(args: argparse.Namespace) -> int:
+    def action() -> int:
+        service = _service(args)
+        record_id = _parse_id(args.id)
+        state = _TASK_ACTIONS[args.action]
+        if state is None:
+            record = service.close_task(record_id, reason=args.reason)
+        else:
+            record = service.move_task(record_id, state, reason=args.reason)
+        print(f"{record.status:<10}  {record.task_state:<13}  {record.id}  {record.title}")
+        return EXIT_OK
+    return _run(action)
+
+
 def _cmd_supersede(args: argparse.Namespace) -> int:
     def action() -> int:
         service = _service(args)
@@ -363,22 +393,28 @@ def _cmd_supersede(args: argparse.Namespace) -> int:
 def _cmd_list(args: argparse.Namespace) -> int:
     def action() -> int:
         root = _project_root(args)
-        status = "proposed" if args.review else args.status
         records = [item.record for item in RecordStore(root).load_all() if item.record is not None]
-        if status:
-            records = [r for r in records if r.status == status]
+        if args.review:
+            records = [r for r in records if needs_review(r)]
+        elif args.status:
+            records = [r for r in records if r.status == args.status]
         if args.record_type:
             records = [r for r in records if r.type == args.record_type or r.type.startswith(args.record_type + ".")]
         records.sort(key=lambda r: r.id)
 
         if args.json:
-            rows = [{"id": str(r.id), "status": str(r.status), "type": r.type, "title": r.title} for r in records]
+            rows = [
+                {"id": str(r.id), "status": str(r.status), "type": r.type, "title": r.title}
+                | ({"state": str(r.task_state)} if r.task_state else {})
+                for r in records
+            ]
             print(json.dumps(rows, indent=2, ensure_ascii=False))
         elif not records:
             print("No records." if not args.review else "No proposals waiting for review.")
         else:
             for r in records:
-                print(f"{r.id}  {r.status:<10}  {r.type:<18}  {r.title}")
+                state = f"  [{r.task_state}]" if r.task_state else ""
+                print(f"{r.id}  {r.status:<10}  {r.type:<18}  {r.title}{state}")
         return EXIT_OK
     return _run(action)
 

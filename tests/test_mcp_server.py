@@ -50,7 +50,7 @@ def tool_names(root: Path) -> set[str]:
 def test_tools_offered_and_no_way_to_accept(project: Path) -> None:
     names = tool_names(project)
 
-    assert names == {"anchor_recover", "anchor_query", "anchor_show", "anchor_propose", "anchor_checkpoint"}
+    assert names == {"anchor_recover", "anchor_query", "anchor_show", "anchor_propose", "anchor_task", "anchor_checkpoint"}
     assert not any("accept" in name or "reject" in name for name in names)
 
 
@@ -110,3 +110,15 @@ def test_plugin_mcp_config_uses_the_pinned_cli() -> None:
 
     assert server["command"] == "uvx"
     assert server["args"] == ["--from", f"git+https://github.com/ivnovomi/anchor-aitoolz@{pinned}", "anchor", "mcp"]
+
+
+def test_task_progress_but_no_closing(project: Path) -> None:
+    task = RecordService(project, Session.start("human:owner")).propose(record_type="task.item", title="Guía")
+
+    error, text = call(project, "anchor_task", record_id=str(task.id), action="done", note="hecha")
+    assert not error and "done_claimed" in text and "/anchor:review" in text
+
+    error, text = call(project, "anchor_task", record_id=str(task.id), action="close")
+    assert error and "unknown action" in text
+    error, text = call(project, "anchor_task", record_id="tsk_nope", action="start")
+    assert error

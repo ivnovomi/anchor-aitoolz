@@ -21,7 +21,7 @@ from pathlib import Path
 from pydantic import JsonValue
 
 from anchor.domain.event import Event, EventKind
-from anchor.domain.record import Record, Status
+from anchor.domain.record import Record, Status, TaskState
 from anchor.recovery.external import ExternalChange, external_changes
 from anchor.state import git
 from anchor.state.git import Commit, GitSnapshot
@@ -65,13 +65,22 @@ class ProjectState:
 
     @property
     def proposed_tasks(self) -> int:
-        """Tareas propuestas: salen en "Open tasks", pero también esperan revisión."""
-        return sum(1 for r in self.tasks if r.status is Status.PROPOSED)
+        """Tareas que esperan al humano: propuestas, o que dicen estar hechas.
+        Salen en "Open tasks", pero también cuentan como pendientes de revisión."""
+        return sum(1 for r in self.tasks if needs_review(r))
 
     @property
     def awaiting_review(self) -> int:
         """Todo lo que `anchor review` mostraría."""
         return len(self.proposals) + self.proposed_tasks
+
+
+def needs_review(record: Record) -> bool:
+    """Lo que espera una respuesta del humano: una propuesta, o una tarea
+    abierta que dice estar hecha (el humano confirma y la cierra)."""
+    if record.status is Status.PROPOSED:
+        return True
+    return record.status is Status.ACTIVE and record.task_state in (TaskState.DONE_CLAIMED, TaskState.DONE_VERIFIED)
 
 
 def gather(root: Path) -> ProjectState:
@@ -180,7 +189,8 @@ def _recover_text(state: ProjectState, now: datetime, limit: int) -> str:
     _section(out, "Waiting for human review", state.proposals, limit, _record_line,
              empty="nothing else" if state.proposed_tasks else None)
     if state.proposed_tasks:
-        out.append(f"  + the {state.proposed_tasks} proposed tasks above ({state.awaiting_review} in all)")
+        out.append(f"  + {state.proposed_tasks} of the tasks above (proposed, or done to confirm): "
+                   f"{state.awaiting_review} in all")
 
     if state.errors or state.warnings:
         out += ["", f"Integrity: {state.errors} errors, {state.warnings} warnings. Run `anchor doctor`."]
@@ -193,6 +203,7 @@ def recover_json(state: ProjectState, now: datetime) -> dict[str, JsonValue]:
     def records(items: list[Record]) -> list[JsonValue]:
         return [
             {"id": str(r.id), "type": r.type, "status": str(r.status), "title": r.title, "importance": r.importance}
+            | ({"state": str(r.task_state)} if r.task_state else {})
             for r in items
         ]
 
@@ -255,8 +266,8 @@ def checkpoint_content(
 
     lines += ["", "## Open", ""]
     lines.append(f"- Tasks: {len(state.tasks)}")
-    lines += [f"  - {r.id} ({r.status}) {r.title}" for r in state.tasks[:30]]
-    lines.append(f"- Waiting for review: {state.awaiting_review} (including {state.proposed_tasks} proposed tasks)")
+    lines += [f"  - {r.id} ({r.status}, {r.task_state}) {r.title}" for r in state.tasks[:30]]
+    lines.append(f"- Waiting for review: {state.awaiting_review} (including {state.proposed_tasks} tasks)")
     lines += [f"  - {r.id} {r.title}" for r in state.proposals[:30]]
 
     if summary:
@@ -295,8 +306,18 @@ def _record_line(record: Record) -> str:
     return f"{record.id}  {record.title}  [importance {record.importance}]"
 
 
+_STATE_LABEL = {
+    TaskState.TODO: "todo",
+    TaskState.IN_PROGRESS: "in progress",
+    TaskState.BLOCKED: "blocked",
+    TaskState.DONE_CLAIMED: "done, unverified",
+    TaskState.DONE_VERIFIED: "done, verified",
+}
+
+
 def _task_line(record: Record) -> str:
-    return f"{record.id}  {record.status:<8}  {record.title}"
+    state = _STATE_LABEL[record.task_state or TaskState.TODO]
+    return f"{record.id}  {record.status:<8}  {state:<16}  {record.title}"
 
 
 def _event_summary(events: list[Event]) -> str:
