@@ -107,6 +107,26 @@ def test_proposed_tasks_count_as_waiting_for_review(project: Path) -> None:
     assert "Waiting for human review (1)" in text and "+ the 1 proposed tasks above (2 in all)" in text
 
 
+def test_new_session_offers_to_review_pending_proposals(project: Path) -> None:
+    RecordService(project, Session.start("human:owner")).propose(record_type="memory.decision", title="Usar ruff")
+
+    text = context(session_start(hook_input(project), {}, NOW))
+
+    assert "1 proposals are waiting for the user's review. Offer to review them, once in this session." in text
+    assert "`AskUserQuestion`" in text and "`/anchor:review`" in text
+
+
+@pytest.mark.parametrize("source", ["compact", "resume", "clear"])
+def test_review_offer_only_when_a_session_starts(project: Path, source: str) -> None:
+    RecordService(project, Session.start("human:owner")).propose(record_type="memory.decision", title="Usar ruff")
+
+    assert "Offer to review them" not in context(session_start(hook_input(project, source=source), {}, NOW))
+
+
+def test_no_review_offer_when_nothing_is_pending(project: Path) -> None:
+    assert "Offer to review them" not in context(session_start(hook_input(project), {}, NOW))
+
+
 def test_env_file_links_later_commands_to_the_session(project: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
     env_file = tmp_path_factory.mktemp("env") / "env.sh"
 

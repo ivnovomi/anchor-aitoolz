@@ -48,6 +48,12 @@ How to work with ANCHOR in this session:
 - In your first reply of this session, say in one short line that you have ANCHOR's briefing, and mention anything in it that needs the user (changes made outside ANCHOR, proposals waiting for review).
 """
 
+# Solo al empezar una sesión nueva: tras compactar, reanudar o `/clear` el
+# agente puede haberlo ofrecido ya, y ofrecerlo otra vez sería insistir.
+_REVIEW_OFFER = """\
+- {count} proposals are waiting for the user's review. Offer to review them, once in this session. If the user's first message asks for something, do that first and make the offer at the end of that reply; otherwise make it right away. If you have a tool for multiple-choice questions (in Claude Code, `AskUserQuestion`), ask with it, with two options in the user's language: review now, or later. If they choose now, follow the `/anchor:review` skill. If they choose later, or ignore it, do not offer again in this session.
+"""
+
 _HEADERS = {
     "compact": "ANCHOR: the conversation was compacted. This is the project's state again, from its records.",
     "resume": "ANCHOR: session resumed. This is the project's current state.",
@@ -73,8 +79,9 @@ def session_start(raw_input: str, environ: Mapping[str, str], now: datetime | No
 
         source = payload.get("source") if isinstance(payload.get("source"), str) else "startup"
         header = _HEADERS.get(str(source), _DEFAULT_HEADER)
-        fixed = f"{header}\n\n{_HOW_TO_USE}\n"
         state = gather(root)
+        offer = _REVIEW_OFFER.format(count=state.awaiting_review) if source == "startup" and state.awaiting_review else ""
+        fixed = f"{header}\n\n{_HOW_TO_USE}{offer}\n"
         report = render_recover(state, now, max_chars=ADDITIONAL_CONTEXT_LIMIT - len(fixed) - 50)
         return _output(fixed + report, notice=_notice(state))
     except Exception as error:  # noqa: BLE001 — un hook nunca debe romper la sesión
