@@ -3,7 +3,7 @@ schema: anchor.record/1
 id: dec_01MAFJBWHNB9EAXK5GQD06TMFT
 type: memory.decision
 title: "SDK oficial de MCP (mcp >=2.4.0), solo stdio"
-status: proposed
+status: active
 verification: unverified
 confidence: 1.0
 importance: 4
@@ -16,7 +16,7 @@ provenance:
 valid_from: null
 valid_to: null
 created_at: 2026-12-22T19:06:33.909591Z
-updated_at: 2026-12-22T19:06:33.909591Z
+updated_at: 2026-12-23T00:31:49.626447Z
 supersedes: []
 superseded_by: null
 links: []

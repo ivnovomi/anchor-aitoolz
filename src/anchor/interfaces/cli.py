@@ -14,6 +14,7 @@ Comandos:
     anchor recover [--json]           informe para empezar una sesión
     anchor checkpoint [--summary T]   punto de control al acabar una sesión
     anchor hook claude-code session-start   hook de Claude Code (stdin JSON → stdout JSON)
+    anchor mcp                        servidor MCP por stdio (lo lanza el agente)
 
 Los comandos que trabajan sobre un proyecto lo buscan desde la carpeta actual
 hacia arriba (o desde --project). El actor sale de --actor, de la variable
@@ -159,6 +160,10 @@ def _build_parser() -> argparse.ArgumentParser:
     hook.add_argument("agent", choices=["claude-code"])
     hook.add_argument("event", choices=["session-start"])
     hook.set_defaults(handler=_cmd_hook)
+
+    mcp = commands.add_parser("mcp", help="run the MCP server on stdio (started by the agent)")
+    mcp.add_argument("--project", type=Path, default=None, help="project folder (default: $CLAUDE_PROJECT_DIR or here)")
+    mcp.set_defaults(handler=_cmd_mcp)
 
     log = commands.add_parser("log", parents=[in_project], help="show the event history")
     log.add_argument("--limit", type=int, default=20)
@@ -485,6 +490,12 @@ def _cmd_hook(args: argparse.Namespace) -> int:
     from anchor.adapters import claude_code
 
     return claude_code.run_from_process()
+
+
+def _cmd_mcp(args: argparse.Namespace) -> int:
+    from anchor.interfaces import mcp_server  # solo aquí se carga el SDK de MCP
+
+    return mcp_server.run(args.project)
 
 
 # --- check -------------------------------------------------------------------

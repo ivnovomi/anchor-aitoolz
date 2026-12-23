@@ -26,10 +26,10 @@ That's it. The plugin brings its own `anchor` command (`bin/`): it uses ANCHOR i
 | `/anchor:recover` | Where things stand. |
 | `/anchor:review` | Accept or reject proposals from the chat. |
 | `/anchor:checkpoint` | Save the session's state for the next one. |
+| **MCP server** `anchor` | Tools for the agent: `anchor_recover`, `anchor_query`, `anchor_show`, `anchor_propose`, `anchor_checkpoint`. There is deliberately no tool to accept or reject: that stays with you. |
 
 ## What it does not do yet
 
-- There is no MCP server yet: the agent uses the `anchor` command.
 - There is no file protection yet: Guardian is on the roadmap.
 - On Windows the hook runs through Git Bash, which Claude Code normally uses already.
 - ANCHOR's hooks are cooperative. They give the agent the right context, but they cannot force it to follow that context.
