@@ -2,7 +2,7 @@
   "mcpServers": {
     "anchor": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/ivnovomi/anchor-aitoolz@57555dce02d8e20fe32803e9270b84d9fb6f1d7b", "anchor", "mcp"]
+      "args": ["--from", "git+https://github.com/ivnovomi/anchor-aitoolz@e3d90a6f2948358c9d1eff15fb3ea27de101bc05", "anchor", "mcp"]
     }
   }
 }
