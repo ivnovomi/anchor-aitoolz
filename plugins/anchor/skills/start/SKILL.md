@@ -32,8 +32,10 @@ Read what documents the project's intentions:
 Find **explicit decisions**: chosen tools and versions, architectural choices, conventions, things that must not be done. For each one, run:
 
 ```
-anchor propose memory.decision "<short title>" --body "<what was decided and why, in 2-4 sentences>" --source "<file or commit where you found it>" --importance <1-5>
+anchor propose memory.decision "<short title>" --body "<what was decided and why, in 2-4 sentences>" --source "<file or commit where you found it>" --importance <1-5> [--scope "code:<pattern>" ...]
 ```
+
+**Scope.** If a decision is about a part of the code, give it a scope: one `--scope "code:<pattern>"` per folder or file it covers, for example `--scope "code:src/payments/**"` or `--scope "code:docs/api.md"`. ANCHOR uses it to give an agent only the decisions that apply to the files it is about to change. Patterns are relative to the project root, with `/`, `*` (within a folder) and `**` (any depth). Leave the scope out only for decisions that apply to the whole project (language, license, privacy, general conventions). Check that the folders exist before using them.
 
 Rules:
 - Only propose what the repository actually states. Never invent or infer decisions that are not written down.

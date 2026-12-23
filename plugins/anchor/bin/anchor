@@ -48,6 +48,12 @@ run_installed() {
 
 first="${1:-}"
 
+# The hook puts this folder first on the PATH of the agent's later shell
+# commands (through CLAUDE_ENV_FILE), so an older anchor installed elsewhere
+# never shadows the pinned version there either.
+ANCHOR_PLUGIN_BIN=$here
+export ANCHOR_PLUGIN_BIN
+
 # 1. The pinned version, with uvx.
 if command -v uvx >/dev/null 2>&1; then
   ref=$(tr -d ' \r\n' < "$plugin_root/cli-version")

@@ -137,6 +137,41 @@ def test_env_file_links_later_commands_to_the_session(project: Path, tmp_path_fa
     assert lines[1] == "export ANCHOR_ACTOR=agent:claude-code:unknown"
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+def test_plugin_launcher_goes_first_on_the_agents_path(
+    project: Path, tmp_path_factory: pytest.TempPathFactory, enabled: bool
+) -> None:
+    # Un `anchor` instalado antes en ~/.local/bin no debe ganar al del plugin.
+    env_file = tmp_path_factory.mktemp("env") / "env.sh"
+    folder = project if enabled else tmp_path_factory.mktemp("plain")
+    environ = {"CLAUDE_ENV_FILE": str(env_file), "ANCHOR_PLUGIN_BIN": "/c/Users/Ana María/.claude/plugins/anchor/bin"}
+
+    session_start(hook_input(folder), environ, NOW)
+
+    lines = env_file.read_text(encoding="utf-8").splitlines()
+    assert lines[-1] == "export PATH='/c/Users/Ana María/.claude/plugins/anchor/bin':" + '"$PATH"'
+    assert len(lines) == (3 if enabled else 1)  # sin ANCHOR, solo el PATH: ni sesión ni actor
+
+
+@pytest.mark.parametrize("given", ["C:/Users/ivnov/plugin/bin", "C:\\Users\\ivnov\\plugin\\bin"])
+def test_windows_paths_become_git_bash_paths(
+    project: Path, tmp_path_factory: pytest.TempPathFactory, given: str
+) -> None:
+    env_file = tmp_path_factory.mktemp("env") / "env.sh"
+
+    session_start(hook_input(project), {"CLAUDE_ENV_FILE": str(env_file), "ANCHOR_PLUGIN_BIN": given}, NOW)
+
+    assert env_file.read_text(encoding="utf-8").splitlines()[-1] == 'export PATH=/c/Users/ivnov/plugin/bin:"$PATH"'
+
+
+def test_no_path_change_outside_the_plugin(project: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    env_file = tmp_path_factory.mktemp("env") / "env.sh"
+
+    session_start(hook_input(project), {"CLAUDE_ENV_FILE": str(env_file)}, NOW)
+
+    assert "PATH" not in env_file.read_text(encoding="utf-8")
+
+
 def test_project_dir_from_environment_wins(project: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
     elsewhere = tmp_path_factory.mktemp("elsewhere")
 

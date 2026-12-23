@@ -19,6 +19,7 @@ Reglas:
 import json
 import os
 import re
+import shlex
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -71,6 +72,8 @@ def session_start(raw_input: str, environ: Mapping[str, str], now: datetime | No
         payload = _parse(raw_input)
         root = find_project_root(_project_dir(payload, environ))
         if root is None:
+            # También aquí: `/anchor:start` ejecutará `anchor` en esta sesión.
+            _persist_path(environ)
             return _output(_NOT_ENABLED)
         load_config(root)
 
@@ -142,6 +145,29 @@ def _persist_env(environ: Mapping[str, str], session: RecordId, actor: str) -> N
         return
     with Path(env_file).open("a", encoding="utf-8", newline="\n") as file:
         file.write(f"export ANCHOR_SESSION={session}\nexport ANCHOR_ACTOR={actor}\n")
+    _persist_path(environ)
+
+
+def _persist_path(environ: Mapping[str, str]) -> None:
+    """Pone la carpeta `bin/` del plugin delante en el PATH de los comandos
+    que ejecute el agente. Sin esto, un `anchor` instalado antes (por ejemplo
+    con `uv tool install`) gana en la shell y es una versión vieja que no lee
+    los registros nuevos. El lanzador del plugin pasa su carpeta en
+    `ANCHOR_PLUGIN_BIN`; fuera del plugin no se toca nada."""
+    env_file, plugin_bin = environ.get("CLAUDE_ENV_FILE"), environ.get("ANCHOR_PLUGIN_BIN")
+    if not env_file or not plugin_bin:
+        return
+    with Path(env_file).open("a", encoding="utf-8", newline="\n") as file:
+        file.write(f'export PATH={shlex.quote(_posix_path(plugin_bin))}:"$PATH"\n')
+
+
+def _posix_path(path: str) -> str:
+    """En Windows, Git Bash convierte la variable a `C:/...` al pasarla a
+    Python; en el PATH de bash el `:` de la unidad partiría la ruta, así que
+    se vuelve a la forma de Git Bash (`/c/...`)."""
+    if re.match(r"^[A-Za-z]:[\\/]", path):
+        return "/" + path[0].lower() + path[2:].replace("\\", "/")
+    return path
 
 
 def _output(context: str, notice: str | None = None) -> str:
