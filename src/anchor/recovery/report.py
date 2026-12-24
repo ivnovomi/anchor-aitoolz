@@ -5,6 +5,7 @@ Los dos parten de la misma foto del proyecto (`gather`):
 - el último checkpoint y lo que pasó desde entonces: commits, eventos de
   ANCHOR y registros editados fuera de ANCHOR;
 - decisiones vigentes, restricciones, tareas abiertas y propuestas pendientes;
+- las vigentes que ningún humano aceptó (`confirmation.py`), aparte;
 - integridad (doctor).
 
 Regla de FR-701: lo que dice el checkpoint sale del repositorio y de los
@@ -14,14 +15,15 @@ como no verificado.
 
 from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from pydantic import JsonValue
 
 from anchor.domain.event import Event, EventKind
 from anchor.domain.record import Record, Status, TaskState
+from anchor.recovery.confirmation import Unconfirmed, unconfirmed
 from anchor.recovery.external import ExternalChange, external_changes
 from anchor.state import git
 from anchor.state.git import Commit, GitSnapshot
@@ -34,6 +36,9 @@ from anchor.store.record_store import RecordStore
 DEFAULT_MAX_CHARS = 10_000
 
 _OPEN = (Status.PROPOSED, Status.ACTIVE)
+# Un evento con fecha más allá de esto es de un reloj mal puesto o escrito a
+# mano (doctor lo señala como event-in-future): no cuenta como actividad reciente.
+FUTURE_TOLERANCE = timedelta(minutes=5)
 
 
 @dataclass(frozen=True)
@@ -56,12 +61,36 @@ class ProjectState:
     commits_known: bool  # False si el commit del checkpoint ya no existe (rebase, otra rama…)
     events_since: list[Event]
     external: list[ExternalChange]
-    decisions: list[Record]
+    decisions: list[Record]  # todas las activas; las sin aceptación humana también
     constraints: list[Record]
     tasks: list[Record]
     proposals: list[Record]
     errors: int
     warnings: int
+    # En vigor sin que un humano las aceptara (dec_01MAJFT5ADFHBG1K1D0Y7RW3DR).
+    unconfirmed: list[Unconfirmed] = field(default_factory=list)
+
+    @property
+    def _unconfirmed_ids(self) -> set[str]:
+        return {str(item.record.id) for item in self.unconfirmed}
+
+    @property
+    def confirmed_decisions(self) -> list[Record]:
+        """Las decisiones en vigor que aceptó un humano: las que obligan sin preguntar."""
+        skip = self._unconfirmed_ids
+        return [r for r in self.decisions if str(r.id) not in skip]
+
+    @property
+    def confirmed_constraints(self) -> list[Record]:
+        skip = self._unconfirmed_ids
+        return [r for r in self.constraints if str(r.id) not in skip]
+
+    @property
+    def external_only(self) -> list[ExternalChange]:
+        """Los cambios fuera de ANCHOR que no salen ya entre las no confirmadas
+        (un registro escrito activo a mano saldría dos veces)."""
+        skip = self._unconfirmed_ids
+        return [c for c in self.external if c.record_id not in skip]
 
     @property
     def proposed_tasks(self) -> int:
@@ -83,7 +112,8 @@ def needs_review(record: Record) -> bool:
     return record.status is Status.ACTIVE and record.task_state in (TaskState.DONE_CLAIMED, TaskState.DONE_VERIFIED)
 
 
-def gather(root: Path) -> ProjectState:
+def gather(root: Path, now: datetime | None = None) -> ProjectState:
+    now = now or datetime.now(UTC)
     store = RecordStore(root)
     loaded = store.load_all()
     records = [item.record for item in loaded if item.record is not None]
@@ -105,10 +135,14 @@ def gather(root: Path) -> ProjectState:
             commits_known = since is not None
             commits = since or []
         else:
-            commits = git.recent_commits(root)
+            # Ya vienen con la foto: la misma llamada a `git log` que da el asunto de HEAD.
+            commits = list(snapshot.recent)
 
-    events_since = [e for e in events if checkpoint is None or e.ts > checkpoint.event.ts]
-    report = run_doctor(root)
+    events_since = [
+        e for e in events
+        if (checkpoint is None or e.ts > checkpoint.event.ts) and e.ts <= now + FUTURE_TOLERANCE
+    ]
+    report = run_doctor(root, loaded)
 
     def important_first(record: Record) -> tuple[int, str]:
         return (-record.importance, record.updated_at.isoformat())
@@ -116,6 +150,7 @@ def gather(root: Path) -> ProjectState:
     def pick(predicate: Callable[[Record], bool]) -> list[Record]:
         return sorted((r for r in records if predicate(r)), key=important_first)
 
+    external = external_changes(loaded, events)
     return ProjectState(
         root=root,
         git=snapshot,
@@ -123,13 +158,16 @@ def gather(root: Path) -> ProjectState:
         commits=commits,
         commits_known=commits_known,
         events_since=events_since,
-        external=external_changes(loaded, events),
+        external=external,
         decisions=pick(lambda r: r.type == "memory.decision" and r.status is Status.ACTIVE),
         constraints=pick(lambda r: r.type.startswith("policy.") and r.status is Status.ACTIVE),
         tasks=pick(lambda r: r.type.startswith("task.") and r.status in _OPEN),
         proposals=pick(lambda r: r.status is Status.PROPOSED and not r.type.startswith("task.")),
         errors=report.errors,
         warnings=report.warnings,
+        unconfirmed=unconfirmed(
+            sorted(records, key=important_first), events, (c.record_id for c in external if c.record_id)
+        ),
     )
 
 
@@ -143,7 +181,22 @@ def render_recover(state: ProjectState, now: datetime, max_chars: int = DEFAULT_
         text = _recover_text(state, now, limit)
         if len(text) <= max_chars:
             return text
-    return text[: max_chars - 40].rstrip() + "\n… (truncated to fit the size limit)\n"
+    return _truncate(text, max_chars)
+
+
+_TRUNCATED = "\n… (truncated to fit the size limit)\n"
+
+
+def _truncate(text: str, max_chars: int) -> str:
+    """Corta `text` para que nunca pase de `max_chars`. El aviso de recorte
+    solo se añade si cabe con algo de texto delante; con límites diminutos,
+    solo el principio del texto (antes, un corte negativo devolvía casi todo)."""
+    if max_chars <= 0:
+        return ""
+    room = max_chars - len(_TRUNCATED)
+    if room < 1:
+        return text[:max_chars]
+    return text[:room].rstrip() + _TRUNCATED
 
 
 def _recover_text(state: ProjectState, now: datetime, limit: int) -> str:
@@ -178,13 +231,19 @@ def _recover_text(state: ProjectState, now: datetime, limit: int) -> str:
             out.append(f"  {len(state.commits)} {label}")
             out += _items(state.commits, limit, lambda c: f"{c.sha[:7]} {c.subject}", indent=4)
     out.append(f"  {len(state.events_since)} ANCHOR events{_event_summary(state.events_since)}")
-    if state.external:
-        out.append(f"  ! {len(state.external)} records changed outside ANCHOR (not reviewed):")
-        out += _items(state.external, limit, lambda c: f"{c.record_id} {c.kind}", indent=4)
+    external = state.external_only
+    if external:
+        out.append(f"  ! {len(external)} records changed outside ANCHOR (not reviewed):")
+        out += _items(external, limit, lambda c: f"{c.record_id} {c.kind}", indent=4)
 
-    # Lo que manda
-    _section(out, "Constraints in force", state.constraints, limit, _record_line)
-    _section(out, "Decisions in force", state.decisions, limit, _record_line, empty="none accepted yet")
+    # Lo que manda. Las que no aceptó un humano van aparte y no cuentan aquí.
+    _section(out, "Constraints in force", state.confirmed_constraints, limit, _record_line)
+    _section(out, "Decisions in force", state.confirmed_decisions, limit, _record_line, empty="none accepted yet")
+    if state.unconfirmed:
+        out += ["", f"In force without a human acceptance ({len(state.unconfirmed)})",
+                "  NOT confirmed by the user: ask the user before relying on any of these.",
+                "  Only the user accepts or rejects them (`anchor accept <id>`); never do it yourself."]
+        out += _items(state.unconfirmed, limit, _unconfirmed_line)
     _section(out, "Open tasks", state.tasks, limit, _task_line)
     _section(out, "Waiting for human review", state.proposals, limit, _record_line,
              empty="nothing else" if state.proposed_tasks else None)
@@ -204,8 +263,12 @@ def recover_json(state: ProjectState, now: datetime) -> dict[str, JsonValue]:
         return [
             {"id": str(r.id), "type": r.type, "status": str(r.status), "title": r.title, "importance": r.importance}
             | ({"state": str(r.task_state)} if r.task_state else {})
+            | ({"human_accepted": str(r.id) not in skip} if str(r.id) in binding else {})
             for r in items
         ]
+
+    skip = state._unconfirmed_ids
+    binding = {str(r.id) for r in (*state.decisions, *state.constraints)}
 
     cp = state.checkpoint
     return {
@@ -232,6 +295,13 @@ def recover_json(state: ProjectState, now: datetime) -> dict[str, JsonValue]:
         "tasks": records(state.tasks),
         "proposals": records(state.proposals),
         "integrity": {"errors": state.errors, "warnings": state.warnings},
+        # En vigor sin aceptación humana. También siguen en "decisions" y
+        # "constraints" (con "human_accepted": false), para no romper a quien ya lee esas claves.
+        "unconfirmed": [
+            {"id": str(u.record.id), "type": u.record.type, "title": u.record.title,
+             "activated_by": u.activated_by, "changed_outside": u.outside, "why": u.why}
+            for u in state.unconfirmed
+        ],
     }
 
 
@@ -300,6 +370,11 @@ def _items[T](items: Sequence[T], limit: int, line: Callable[[T], str], indent: 
     if len(items) > limit:
         shown.append(" " * indent + f"+{len(items) - limit} more")
     return shown
+
+
+def _unconfirmed_line(item: Unconfirmed) -> str:
+    kind = "constraint" if item.record.type.startswith("policy.") else "decision"
+    return f"{item.record.id}  {item.record.title}  [{kind} · {item.why}]"
 
 
 def _record_line(record: Record) -> str:

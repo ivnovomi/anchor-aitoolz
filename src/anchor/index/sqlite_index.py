@@ -10,13 +10,20 @@ Tablas:
   la base de las consultas de grafo que vendrán después.
 
 Si el archivo falta, está corrupto o es de otra versión del esquema, se
-borra y se reconstruye: es una caché, nunca contiene nada que no esté en los
-archivos.
+reconstruye: es una caché, nunca contiene nada que no esté en los archivos.
+
+Varios procesos lo usan a la vez (el servidor MCP, el CLI, los hooks). Por
+eso `sync` toma el bloqueo de escritura (`BEGIN IMMEDIATE`) antes de leer qué
+hay indexado, un índice nuevo se crea en un archivo temporal y se pone en su
+sitio de una vez, y "la base de datos está bloqueada" se espera
+(`busy_timeout`) o se propaga, pero nunca se confunde con un índice roto.
 """
 
 import json
+import os
 import re
 import sqlite3
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -24,6 +31,7 @@ from pathlib import Path
 
 from anchor.domain.record import Record, Status
 from anchor.store.event_log import content_hash
+from anchor.store.files import retry_on_permission_error
 from anchor.store.project import anchor_dir
 from anchor.store.record_store import RecordStore, read_record_text
 from anchor.store.records import RecordFormatError, parse_record
@@ -122,6 +130,9 @@ class SearchResult:
 
 
 class RecordIndex:
+    # Segundos que se espera a que otro proceso suelte el índice.
+    busy_timeout: float = 10.0
+
     def __init__(self, root: Path) -> None:
         self.root = root
         self.path = anchor_dir(root) / "cache" / "index.sqlite"
@@ -131,21 +142,30 @@ class RecordIndex:
 
     def sync(self) -> SyncReport:
         """Pone el índice al día con los archivos: solo toca lo que cambió."""
+        return self._sync(full=False)
+
+    def _sync(self, *, full: bool) -> SyncReport:
         rebuilt = self._ensure_schema()
-        current = self._current_hashes()
         with self._connect() as db:
+            # El bloqueo de escritura va antes de leer lo indexado: si no, dos
+            # procesos ven el mismo archivo sin indexar y los dos lo insertan.
+            db.execute("BEGIN IMMEDIATE")
+            if full:
+                db.execute("DELETE FROM records_fts")
+                db.execute("DELETE FROM files")  # records y edges en cascada
             indexed = dict(db.execute("SELECT path, hash FROM files").fetchall())
+            current = self._current_hashes()
             added = updated = unchanged = invalid = 0
-            for rel, (path, digest, text) in current.items():
+            for rel, (path, digest, content) in current.items():
                 if indexed.get(rel) == digest:
                     unchanged += 1
                     continue
                 if rel in indexed:
-                    self._delete(db, rel)
                     updated += 1
                 else:
                     added += 1
-                if not self._insert(db, rel, digest, text):
+                self._delete(db, rel)  # idempotente: por si quedaron filas sueltas
+                if not self._insert(db, rel, digest, content):
                     invalid += 1
             removed = 0
             for rel in indexed.keys() - current.keys():
@@ -154,9 +174,14 @@ class RecordIndex:
         return SyncReport(added, updated, removed, unchanged, invalid, rebuilt)
 
     def rebuild(self) -> SyncReport:
-        """Borra el índice y lo crea de cero (`anchor index rebuild`)."""
-        self._remove_files()
-        report = self.sync()
+        """Vacía el índice y lo vuelve a llenar desde los archivos (`anchor index rebuild`).
+
+        Todo pasa en una sola transacción con el bloqueo de escritura: quien
+        busca a la vez ve el índice de antes o el nuevo, nunca uno a medias, y
+        no hace falta sustituir el archivo (en Windows falla si otro proceso lo
+        tiene abierto). Un índice roto o de otra versión se recrea antes. El
+        número de archivos es el que quedó indexado en esa transacción."""
+        report = self._sync(full=True)
         return SyncReport(report.added, 0, 0, 0, report.invalid, rebuilt=True)
 
     def status(self) -> IndexStatus:
@@ -232,24 +257,42 @@ class RecordIndex:
 
     # --- Internos -------------------------------------------------------------
 
-    def _current_hashes(self) -> dict[str, tuple[Path, str, str | None]]:
-        """`ruta relativa → (ruta, hash, texto)`; el texto es None si no se pudo leer."""
-        result: dict[str, tuple[Path, str, str | None]] = {}
-        for path in self.store.files():
+    def _current_hashes(self) -> dict[str, tuple[Path, str, Record | str | None]]:
+        """`ruta relativa → (ruta, hash, contenido)`.
+
+        Lo que está en la caché de registros (`load_cached`) llega ya leído y
+        validado, con el hash de su texto. El resto se lee y se resume aquí,
+        pero no se analiza: solo `_insert` lo analiza, y solo si su hash no es
+        el del índice. Así, con el índice al día y sin caché, cuesta lo mismo
+        que antes de la caché. El contenido es el `Record`, el texto, o None si
+        no se pudo leer o el archivo sale de `.anchor/`.
+        """
+        result: dict[str, tuple[Path, str, Record | str | None]] = {}
+        for path, item in self.store.load_cached():
             rel = path.relative_to(self.root).as_posix()
+            if item is not None and item.outside:
+                result[rel] = (path, "outside", None)  # no se lee lo que sale de .anchor/
+                continue
+            if item is not None and item.record is not None and item.content_hash is not None:
+                result[rel] = (path, item.content_hash, item.record)
+                continue
             try:
                 text: str | None = read_record_text(path)
                 digest = content_hash(text) or ""
             except RecordFormatError:
-                text, digest = None, "unreadable:" + str(path.stat().st_size)
+                try:
+                    size = path.stat().st_size
+                except OSError:
+                    continue  # desapareció entre medias: es como si no estuviera
+                text, digest = None, "unreadable:" + str(size)
             result[rel] = (path, digest, text)
         return result
 
-    def _insert(self, db: sqlite3.Connection, rel: str, digest: str, text: str | None) -> bool:
-        record: Record | None = None
-        if text is not None:
+    def _insert(self, db: sqlite3.Connection, rel: str, digest: str, content: Record | str | None) -> bool:
+        record: Record | None = content if isinstance(content, Record) else None
+        if isinstance(content, str):
             try:
-                record = parse_record(text)
+                record = parse_record(content)
             except RecordFormatError:
                 record = None
         db.execute("INSERT INTO files (path, hash, valid) VALUES (?, ?, ?)", (rel, digest, record is not None))
@@ -281,40 +324,129 @@ class RecordIndex:
         db.execute("DELETE FROM files WHERE path = ?", (rel,))  # records y edges en cascada
 
     def _ensure_schema(self) -> bool:
-        """Crea el índice si falta o no sirve. Devuelve True si lo ha (re)creado."""
-        if self._schema_ok():
+        """Crea el índice si falta o no sirve. Devuelve True si lo ha (re)creado.
+
+        Lo que se hace depende de lo que se vio al comprobar, no de lo que hay
+        después: si faltaba y otro proceso lo crea mientras tanto, se usa el
+        suyo; sustituir un índice abierto por otro proceso falla en Windows."""
+        state = self._schema_state()
+        if state == "ok":
             return False
-        self._remove_files()
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
-            db.executescript(_SCHEMA)
-            db.execute("INSERT INTO meta VALUES ('schema_version', ?)", (str(INDEX_SCHEMA_VERSION),))
-        return True
+        return self._install(self._build_empty(), replace=state == "broken")
 
     def _schema_ok(self) -> bool:
-        if not self.path.exists():
-            return False
-        try:
-            with self._connect() as db:
-                row = db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
-        except sqlite3.DatabaseError:
-            return False
-        return row is not None and row[0] == str(INDEX_SCHEMA_VERSION)
+        return self._schema_state() == "ok"
 
-    def _remove_files(self) -> None:
-        for suffix in ("", "-journal", "-wal", "-shm"):
-            Path(str(self.path) + suffix).unlink(missing_ok=True)
+    def _schema_state(self) -> str:
+        """`ok`, `missing` o `broken`. Un índice bloqueado por otro proceso no
+        está roto: ese error se propaga."""
+        if not self.path.exists():
+            return "missing"
+        try:
+            # `mode=rw`: si el archivo desaparece justo ahora, que no se cree uno vacío.
+            db = sqlite3.connect(f"{self.path.as_uri()}?mode=rw", uri=True, timeout=self.busy_timeout)
+            try:
+                row = db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
+            finally:
+                db.close()
+        except sqlite3.OperationalError as error:
+            if _is_busy(error):
+                raise
+            if not self.path.exists():
+                return "missing"
+            return "broken"  # p. ej. "no such table": no es un índice de ANCHOR
+        except sqlite3.DatabaseError:
+            return "broken"  # corrupto o no es una base de datos
+        return "ok" if row is not None and row[0] == str(INDEX_SCHEMA_VERSION) else "broken"
+
+    def _build_empty(self) -> Path:
+        """Un índice vacío con el esquema actual, en un temporal junto al definitivo."""
+        descriptor, name = tempfile.mkstemp(dir=self.path.parent, prefix=".index.", suffix=".tmp")
+        os.close(descriptor)
+        fresh = Path(name)
+        try:
+            db = sqlite3.connect(fresh)
+            try:
+                db.executescript(_SCHEMA)
+                db.execute("INSERT INTO meta VALUES ('schema_version', ?)", (str(INDEX_SCHEMA_VERSION),))
+                db.commit()
+            finally:
+                db.close()
+        except BaseException:
+            fresh.unlink(missing_ok=True)
+            raise
+        return fresh
+
+    def _install(self, fresh: Path, *, replace: bool) -> bool:
+        """Pone `fresh` en el sitio del índice. Sin `replace`, solo si aún no
+        hay índice (si otro proceso acaba de crearlo, se usa el suyo).
+        Devuelve True si ha puesto el suyo."""
+        try:
+            if replace:
+                if self._schema_state() == "ok":
+                    return False  # otro proceso ya lo arregló
+                self._remove_side_files()
+                try:
+                    retry_on_permission_error(lambda: os.replace(fresh, self.path))
+                except PermissionError:
+                    if self._schema_state() == "ok":
+                        return False  # lo sustituyó otro proceso y lo tiene abierto
+                    raise
+                return True
+            try:
+                os.link(fresh, self.path)  # falla si ya existe: nunca pisa el de otro
+            except FileExistsError:
+                return False
+            except OSError:  # sistema de archivos sin enlaces duros
+                if self.path.exists():
+                    return False
+                os.replace(fresh, self.path)
+            return True
+        finally:
+            fresh.unlink(missing_ok=True)
+
+    def _remove_side_files(self) -> None:
+        """Diario y WAL del índice que se va a sustituir: aplicados al nuevo, lo romperían."""
+        for suffix in ("-journal", "-wal", "-shm"):
+            try:
+                Path(str(self.path) + suffix).unlink(missing_ok=True)
+            except PermissionError:
+                pass  # en uso por otro proceso: entonces no está abandonado
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        """Una conexión por operación; todo lo de dentro es una transacción."""
-        db = sqlite3.connect(self.path)
+        """Una conexión por operación. Sin transacción implícita: quien escribe
+        la abre (`BEGIN IMMEDIATE`) y aquí se confirma o se deshace."""
+        db = sqlite3.connect(self.path, timeout=self.busy_timeout, isolation_level=None)
         try:
             db.execute("PRAGMA foreign_keys = ON")
-            with db:
-                yield db
+            yield db
+            if db.in_transaction:
+                db.execute("COMMIT")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
         finally:
             db.close()
+
+
+INDEX_BUSY_MESSAGE = (
+    "the search index is busy (another ANCHOR process is using it); try again in a moment"
+)
+
+
+def is_busy_error(error: BaseException) -> bool:
+    """`True` si es el error de SQLite "bloqueado/ocupado" tras agotar la espera."""
+    return isinstance(error, sqlite3.OperationalError) and _is_busy(error)
+
+
+def _is_busy(error: sqlite3.OperationalError) -> bool:
+    code = getattr(error, "sqlite_errorcode", None)
+    if code is not None:
+        return code & 0xFF in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+    return "locked" in str(error) or "busy" in str(error)
 
 
 _WORD = re.compile(r"\w+", re.UNICODE)

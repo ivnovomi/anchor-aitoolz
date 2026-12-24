@@ -1,0 +1,1 @@
+{"actor": "agent:claude-code:unknown", "data": {"adapter": "claude-code", "agent_session_id": "0d589bdc-322a-46b3-95ed-dad621bdbaee", "source": "resume"}, "id": "evt_01MAGXETVEQK1FKSX8RAJBAVT7", "kind": "session.started", "schema": "anchor.event/1", "session": "ses_01MAGXETVE7B5XH5NSNW6YVZ5T", "subject": null, "ts": "2026-12-23T07:39:39.244018Z"}

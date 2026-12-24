@@ -8,7 +8,18 @@
 # 1. uvx runs the exact ANCHOR commit pinned in ../cli-version, so the CLI
 #    always matches the plugin (an older copy installed elsewhere could not
 #    read newer records). The first run downloads it into uv's cache, about
-#    5 seconds. Later runs work offline, in about 1.5 seconds.
+#    5 seconds, and compiles it to bytecode. Asking uvx again on every run
+#    would cost about a second just to find that environment, so its folder
+#    is written down (in the plugin's data folder, cli-ready-<commit>, one
+#    file per pinned commit) and later runs start its `anchor` directly,
+#    offline. If uv's cache loses it, uvx finds or downloads it again.
+#
+#    That marker decides which program runs, so it is trusted only when it
+#    is a plain file of the current user that nobody else can write, and
+#    only if the folder it names is inside uv's cache. Otherwise it is
+#    ignored and uvx is asked again. The data folder is Claude Code's
+#    $CLAUDE_PLUGIN_DATA, or a private per-user folder: never a shared
+#    temporary folder, where another user could plant a marker.
 # 2. Only without uv (or if that download fails), an anchor installed
 #    elsewhere on PATH is used instead.
 #
@@ -16,8 +27,22 @@
 # repository is not touched. The only requirement is uv.
 
 set -u
-here=$(cd "$(dirname "$0")" && pwd)
-plugin_root=$(dirname "$here")
+# Built-ins instead of dirname and tr: on Windows each extra program costs
+# tens of milliseconds, and this runs before every ANCHOR command.
+# The folder of $0 is what comes before its last / (or \, in a Windows path).
+here=.
+for sep in / '\'; do
+  folder=${0%"$sep"*}
+  if [ "$folder" != "$0" ] && { [ "$here" = . ] || [ ${#folder} -gt ${#here} ]; }; then
+    here=${folder:-/}
+  fi
+done
+here=$(cd "$here" && pwd)
+plugin_root=${here%/*}
+plugin_root=${plugin_root:-/}
+# Which environment the marker names, and whether to believe it: shared with
+# anchor-pre-edit, which starts that environment's Python directly.
+. "$here/anchor-lib.sh"
 repo_url="https://github.com/ivnovomi/anchor-aitoolz"
 
 # Tell the problem without failing: a hook's plain stdout goes into the
@@ -46,6 +71,57 @@ run_installed() {
   IFS=$old_ifs
 }
 
+# The `anchor` of a uvx environment folder (Scripts\anchor.exe on Windows,
+# bin/anchor elsewhere), if it is still there.
+run_env() {
+  env_bin=$1
+  shift
+  case $env_bin in ''|uvx) return 0 ;; esac
+  for candidate in "$env_bin/anchor.exe" "$env_bin/anchor"; do
+    if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+      exec "$candidate" "$@"
+    fi
+  done
+}
+
+# Write the marker in one step (a hook running at the same time never reads
+# half of it), readable and writable only by this user.
+remember() {
+  [ -n "$data_dir" ] || return 1
+  (umask 077 && mkdir -p "$data_dir" && printf '%s\n' "$1" > "$marker.$$" && mv -f "$marker.$$" "$marker")
+}
+
+# Ask uvx, offline, for the folder of this commit's environment, compiling
+# it to bytecode on the way: uv's cache may hold it uncompiled, and Python
+# would then compile every module again on each start. Fails only if uvx
+# cannot provide it offline. `-I` keeps files of the user's project out of
+# Python's path.
+probe='import compileall, pathlib, sys, sysconfig
+try:
+    compileall.compile_dir(sysconfig.get_path("purelib"), quiet=2, workers=0)
+except Exception:
+    pass
+sys.stdout.write(pathlib.Path(sys.executable).parent.as_posix())'
+
+remember_env() {
+  found=$(uvx --offline --from "$source" python -I -c "$probe" 2>/dev/null) || return 1
+  recorded=uvx
+  for candidate in "$found/anchor.exe" "$found/anchor"; do
+    if [ -n "$found" ] && [ -f "$candidate" ] && [ -x "$candidate" ]; then
+      recorded=$found
+      break
+    fi
+  done
+  # Written down only if a later run will accept it (see in_uv_cache);
+  # otherwise "uvx", so later runs ask uvx instead of re-checking forever.
+  marked=$recorded
+  if [ "$recorded" != uvx ] && ! in_uv_cache "$recorded"; then
+    marked=uvx
+  fi
+  remember "$marked" || :
+  return 0
+}
+
 first="${1:-}"
 
 # The hook puts this folder first on the PATH of the agent's later shell
@@ -56,17 +132,36 @@ export ANCHOR_PLUGIN_BIN
 
 # 1. The pinned version, with uvx.
 if command -v uvx >/dev/null 2>&1; then
-  ref=$(tr -d ' \r\n' < "$plugin_root/cli-version")
+  pinned_ref "$plugin_root"
   source="git+$repo_url@$ref"
-  data_dir="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/anchor-plugin}"
-  marker="$data_dir/cli-ready-$ref"
+  # Hooks get $CLAUDE_PLUGIN_DATA; the agent's shell gets the same folder as
+  # $ANCHOR_PLUGIN_DATA from the session-start hook. Without either, a
+  # private folder of this user. Never /tmp.
+  anchor_data_dir
+  ANCHOR_PLUGIN_DATA=$data_dir
+  export ANCHOR_PLUGIN_DATA
 
-  if [ -f "$marker" ]; then
-    exec uvx --offline --from "$source" anchor "$@"
+  # The marker holds the folder of the environment uvx made for this commit
+  # (written by remember_env), or "uvx" when that folder could not be found.
+  # A "uvx" one is asked again below: uvx itself may have lost the environment.
+  if read_marker && [ "$recorded" != uvx ]; then
+    run_env "$recorded" "$@"
+  fi
+  if [ -n "$data_dir" ] && [ -e "$marker" ]; then
+    # An older or empty marker, one not to be trusted, a "uvx" one, or uv's
+    # cache lost that folder: ask uvx again, offline.
+    if remember_env; then
+      run_env "$recorded" "$@"
+      exec uvx --offline --from "$source" anchor "$@"
+    fi
+    # Not in the cache any more: forget the marker and download it again,
+    # below, instead of running uvx offline into a dead end.
+    rm -f "$marker"
   fi
   # First run of this version: download it once (needs the network).
-  if uvx --from "$source" anchor --version >/dev/null 2>&1; then
-    mkdir -p "$data_dir" && : > "$marker"
+  if UV_COMPILE_BYTECODE=1 uvx --from "$source" anchor --version >/dev/null 2>&1; then
+    remember_env || remember uvx
+    run_env "$recorded" "$@"
     exec uvx --offline --from "$source" anchor "$@"
   fi
   run_installed "$@"

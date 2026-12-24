@@ -17,8 +17,11 @@ el CLI y `anchor hook` no lo cargan, así que no pagan su tiempo de arranque.
 Transporte: solo stdio, sin red.
 """
 
+import functools
 import os
 import re
+import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -31,11 +34,13 @@ from anchor.domain.event import EventKind
 from anchor.domain.ids import InvalidIdError, RecordId
 from anchor.domain.lifecycle import TransitionError
 from anchor.domain.record import ACTOR_PATTERN, TaskState
-from anchor.index.sqlite_index import RecordIndex
+from anchor.index.sqlite_index import INDEX_BUSY_MESSAGE, LIVE_STATUSES, RecordIndex, is_busy_error
+from anchor.interfaces.presenters import render_record
 from anchor.recovery.report import checkpoint_content, gather, render_recover
-from anchor.services.records import RecordNotFoundError, RecordService, Session
+from anchor.services.records import EventNotLoggedError, RecordNotFoundError, RecordService, Session
 from anchor.store.project import find_project_root
-from anchor.store.record_store import RecordStore
+from anchor.store.record_store import MemoryCache, RecordStore, memory_cache, read_record_text
+from anchor.store.records import RecordFormatError, parse_record
 
 INSTRUCTIONS = """\
 ANCHOR is this project's memory: decisions, constraints and tasks stored as text in .anchor/.
@@ -78,19 +83,74 @@ class _Project:
         return RecordService(self.root(), self._session)
 
 
+def _tool[**P, R](function: Callable[P, R], memo: dict[str, MemoryCache]) -> Callable[P, R]:
+    """Envuelve una herramienta:
+
+    - los registros leídos se guardan en `memo` (en memoria, mientras viva el
+      servidor) y en la siguiente llamada basta un `stat` por archivo para
+      saber si siguen igual;
+    - todo error llega al agente como ToolError con su motivo: el SDK oculta
+      el mensaje de cualquier otra excepción ("Error executing tool ...") y
+      el agente no sabría qué pasa ni qué hacer.
+    """
+
+    @functools.wraps(function)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        try:
+            with memory_cache(memo):
+                return function(*args, **kwargs)
+        except ToolError:
+            raise
+        except Exception as error:
+            if is_busy_error(error):
+                raise ToolError(INDEX_BUSY_MESSAGE) from None
+            if isinstance(error, EventNotLoggedError):
+                raise ToolError(str(error)) from None
+            if isinstance(error, OSError):
+                where = f"{error.filename}: " if error.filename else ""
+                raise ToolError(f"{where}{error.strerror or error}") from None
+            raise ToolError(f"{type(error).__name__}: {error}") from None
+
+    return wrapper
+
+
+DEFAULT_ACTOR = "agent:claude-code:unknown"
+
+
 def build_server(start: Path, actor: str) -> MCPServer:
-    if not re.match(ACTOR_PATTERN, actor):
-        raise ValueError(f"invalid actor: {actor!r}")
+    # Quien habla con este servidor es siempre un agente: nunca puede actuar
+    # como `human:` (aceptar, cerrar tareas) aunque ANCHOR_ACTOR lo diga. Se
+    # usa el actor por defecto con un aviso, en vez de no arrancar: sin
+    # servidor el agente se quedaría también sin `anchor_context`, y lo que
+    # importa (no hacerse pasar por humano) se cumple igual.
+    if not actor.startswith("agent:") or not re.fullmatch(ACTOR_PATTERN, actor):
+        print(
+            f"anchor mcp: ANCHOR_ACTOR={actor!r} is not an agent actor (agent:<tool>:<model>); "
+            f"using {DEFAULT_ACTOR}",
+            file=sys.stderr,
+        )
+        actor = DEFAULT_ACTOR
     project = _Project(start, actor)
     server = MCPServer("anchor", instructions=INSTRUCTIONS)
+    memo: dict[str, MemoryCache] = {}
 
-    @server.tool(annotations=_READ_ONLY)
+    def tool[**P, R](annotations: ToolAnnotations) -> Callable[[Callable[P, R]], Callable[P, R]]:
+        def register(function: Callable[P, R]) -> Callable[P, R]:
+            return server.tool(annotations=annotations)(_tool(function, memo))
+
+        return register
+
+    @tool(_READ_ONLY)
     def anchor_recover(max_chars: int = 6000) -> str:
         """The project's current state: Git, the last checkpoint and what changed since, decisions
-        and constraints in force, open tasks and proposals waiting for review."""
-        return render_recover(gather(project.root()), datetime.now(UTC), max_chars=max(1000, min(max_chars, 10_000)))
+        and constraints in force, open tasks and proposals waiting for review. `max_chars` is the
+        size limit of the report: greater than 0, at most 10000 (larger values are lowered)."""
+        # Como el CLI: un límite de cero o negativo es un error, no "sin límite".
+        if max_chars <= 0:
+            raise ToolError(f"max_chars must be greater than 0, not {max_chars}")
+        return render_recover(gather(project.root()), datetime.now(UTC), max_chars=min(max_chars, 10_000))
 
-    @server.tool(annotations=_READ_ONLY)
+    @tool(_READ_ONLY)
     def anchor_context(files: list[str] | None = None, task: str | None = None, budget: int = 4000) -> str:
         """What you must know before changing some files or doing a task: the constraints and
         decisions in force that apply to them (always included), the task, pending proposals that
@@ -102,16 +162,19 @@ def build_server(start: Path, actor: str) -> MCPServer:
             package = build(service.store.root, files=files or [], task=task, budget=budget)
         except ContextError as error:
             raise ToolError(str(error)) from None
-        service.log_event(EventKind.CONTEXT_DELIVERED, delivery_data(package))
+        try:
+            service.log_event(EventKind.CONTEXT_DELIVERED, delivery_data(package))
+        except OSError as error:  # anotar la entrega no puede impedir leer
+            print(f"anchor mcp: warning: could not log the delivery: {error}", file=sys.stderr)
         return render(package)
 
-    @server.tool(annotations=_READ_ONLY)
+    @tool(_READ_ONLY)
     def anchor_query(question: str, limit: int = 8, include_archived: bool = False) -> str:
         """Full-text search over the project's records. Natural-language questions work.
         Returns one line per record: ID, status and title, with the matching text."""
         index = RecordIndex(project.root())
         index.sync()
-        statuses = None if include_archived else ("proposed", "active")
+        statuses = None if include_archived else tuple(LIVE_STATUSES)
         result = index.search(question, statuses=statuses, limit=max(1, min(limit, 25)))
         if not result.hits:
             return "No matches."
@@ -122,20 +185,23 @@ def build_server(start: Path, actor: str) -> MCPServer:
                 lines.append(f"    {' '.join(hit.snippet.split())}")
         return "\n".join(lines)
 
-    @server.tool(annotations=_READ_ONLY)
+    @tool(_READ_ONLY)
     def anchor_show(record_id: str) -> str:
         """One record in full, by its ID (for example dec_01...)."""
-        from anchor.interfaces.cli import _render
-        from anchor.store.record_store import read_record_text
-        from anchor.store.records import parse_record
+        try:
+            # El id se valida antes de mirar el disco (`find` lo hace primero).
+            requested = RecordId.parse(record_id.strip())
+            path = RecordStore(project.root()).find(requested)
+            record = parse_record(read_record_text(path))
+        except (InvalidIdError, RecordNotFoundError):
+            raise ToolError(f"no record with id {record_id}") from None
+        except RecordFormatError as error:
+            raise ToolError(f"record {record_id} is not valid: {error}") from None
+        if record.id != requested:
+            raise ToolError(f"{path.name} contains {record.id}, not {requested}; run `anchor doctor`")
+        return render_record(record)
 
-        root = project.root()
-        matches = sorted(RecordStore(root).base.rglob(f"{record_id.strip()}.md"))
-        if not matches or not re.fullmatch(r"[a-z]{3}_[0-9A-Z]{26}", record_id.strip()):
-            raise ToolError(f"no record with id {record_id}")
-        return _render(parse_record(read_record_text(matches[0])))
-
-    @server.tool(annotations=_WRITES)
+    @tool(_WRITES)
     def anchor_propose(
         record_type: str,
         title: str,
@@ -143,20 +209,23 @@ def build_server(start: Path, actor: str) -> MCPServer:
         importance: int = 3,
         source: str | None = None,
         category: str | None = None,
+        scope: list[str] | None = None,
     ) -> str:
         """Propose a record for the user to review: a decision (memory.decision), a constraint
         (policy.constraint), a task (task.item) or a note (memory.note). It starts as proposed and
-        has no effect until the user accepts it. `source` says where it comes from (file, commit, URL)."""
+        has no effect until the user accepts it. `source` says where it comes from (file, commit, URL).
+        `scope` limits it to some files, e.g. ["code:src/store/**"] (paths relative to the project,
+        with '/'); without it, it applies to the whole project."""
         try:
             record = project.service().propose(
                 record_type=record_type, title=title, body=body, importance=importance, source=source,
-                category=category,
+                category=category, scope=scope,
             )
         except ValueError as error:  # validación del registro (tipo, importancia…)
             raise ToolError(f"invalid proposal: {error}") from None
         return f"proposed {record.id}: {record.title}\nThe user can review it with /anchor:review."
 
-    @server.tool(annotations=_WRITES)
+    @tool(_WRITES)
     def anchor_task(record_id: str, action: str, note: str | None = None) -> str:
         """Update a task's progress: `start`, `block`, `done` or `reopen`. Use `done` when you have
         finished a task: it is recorded as done but unverified, and the user confirms and closes it
@@ -171,7 +240,7 @@ def build_server(start: Path, actor: str) -> MCPServer:
         follow_up = "\nThe user can confirm and close it with /anchor:review." if state is TaskState.DONE_CLAIMED else ""
         return f"{record.id} is now {record.task_state}: {record.title}{follow_up}"
 
-    @server.tool(annotations=_WRITES)
+    @tool(_WRITES)
     def anchor_checkpoint(summary: str) -> str:
         """Save a checkpoint at the end of a work session. ANCHOR derives the state from Git and
         its event log; `summary` (what was done, what is unfinished, the next step) is stored as an
@@ -186,6 +255,6 @@ def build_server(start: Path, actor: str) -> MCPServer:
 
 def run(project: Path | None = None) -> int:
     start = project or Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
-    actor = os.environ.get("ANCHOR_ACTOR") or "agent:claude-code:unknown"
+    actor = os.environ.get("ANCHOR_ACTOR") or DEFAULT_ACTOR
     build_server(start, actor).run("stdio")
     return 0

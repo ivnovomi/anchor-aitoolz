@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+# ANCHOR before an edit (Claude Code PreToolUse hook on Edit/Write).
+#
+# Starting ANCHOR takes more than a second, too long to pay on every edit.
+# This script decides quickly whether it is worth it:
+#
+# 1. Only the first edit of each file in a session asks ANCHOR; later edits of
+#    the same file pass straight through.
+# 2. The project must use ANCHOR and have at least one record scoped to code
+#    (`code:<pattern>` in its `scope`). Whole-project decisions already came
+#    with the session briefing, so without scoped records there is nothing
+#    new to say.
+#
+# Claude Code hands a hook's context to the agent with the tool's result, that
+# is, after the edit. So when decisions or constraints in force cover the
+# file, ANCHOR turns down that first edit once, with the records as the
+# reason, and the agent retries already informed. The marker below makes sure
+# the retry goes through; without a marker ANCHOR only informs. It never
+# approves anything, it always exits 0, and with nothing to add it prints
+# nothing.
+#
+# When it does ask, it first tries the fast path: the Python of the pinned
+# ANCHOR environment, found through the launcher's marker with the very same
+# trust checks (anchor-lib.sh), running `anchor.adapters.pre_edit_fast`. That
+# answers from the records cache without loading the whole CLI. If it cannot
+# answer safely it exits 3 (or fails), and the full `anchor hook claude-code
+# pre-tool-use` answers instead; both give the same answer.
+#
+# It uses shell built-ins only on the common paths: on Windows, every extra
+# program or subshell costs tens of milliseconds. It must also run on the
+# bash 3.2 that macOS ships: no ${var,,}, no associative arrays, no mapfile.
+
+set -u
+# Bash 5.2 would read & in a ${var//pattern/replacement} as "the match".
+shopt -u patsub_replacement 2>/dev/null
+
+IFS= read -r -d '' input || :
+
+# The decoded value of the first "key": "value" pair in the JSON from Claude
+# Code, in $value (empty if missing). Escaped quotes do not end the value, and
+# \\ \" \/ are decoded (Windows paths arrive as C:\\Users\\...).
+bs='\'
+quote='"'
+slash=/
+field() {
+  local rest=${input#*\"$1\"} raw= piece tail
+  value=
+  [ "$rest" = "$input" ] && return
+  rest=${rest#"${rest%%[![:space:]:]*}"}  # the spaces and the colon after the key
+  case $rest in \"*) rest=${rest#\"} ;; *) return ;; esac
+  while :; do
+    case $rest in *\"*) ;; *) return ;; esac  # never closed: not JSON
+    piece=${rest%%\"*}
+    rest=${rest#*\"}
+    tail=${piece##*[!\\]}  # the backslashes at the end of piece
+    if [ $(( ${#tail} % 2 )) -eq 1 ]; then
+      raw=$raw$piece$quote  # an escaped quote, part of the value
+    else
+      raw=$raw$piece
+      break
+    fi
+  done
+  local mark=$'\001'
+  raw=${raw//"$bs$bs"/$mark}
+  raw=${raw//"$bs$quote"/$quote}
+  raw=${raw//"$bs$slash"/$slash}
+  value=${raw//"$mark"/$bs}
+}
+
+# A short name for a file path that is the same for every spelling of it
+# (C:\a\b.py, C:/a/b.py, c:/a/b.py, /c/a/b.py) and different for different
+# files (src/a/b.py and src/a_b.py used to share one). Two 32-bit hashes
+# (FNV-1a and djb2) over the canonical path, computed in bash itself: a
+# program like cksum would cost more than all the rest of this script.
+# ($upper_letters and $lower_letters come from anchor-lib.sh.)
+path_key() {
+  local LC_ALL=C  # byte by byte, the same in every run
+  local p=${1//"$bs"/$slash} first index i code h=2166136261 g=5381
+  case $p in
+    /[A-Za-z]/*) [ "${OS:-}" = Windows_NT ] && p=${p:1:1}:${p:2} ;;
+  esac
+  case $p in
+    [A-Z]:*)
+      first=${p:0:1}
+      index=${upper_letters%%"$first"*}
+      p=${lower_letters:${#index}:1}${p:1}
+      ;;
+  esac
+  for (( i = 0; i < ${#p}; i++ )); do
+    printf -v code '%d' "'${p:i:1}"
+    (( code < 0 )) && code=$(( code + 256 ))
+    h=$(( ((h ^ code) * 16777619) & 4294967295 ))
+    g=$(( ((g << 5) + g + code) & 4294967295 ))
+  done
+  printf -v key '%08x%08x' "$h" "$g"
+}
+
+# This script's folder ($0 may use / or, on Windows, \): the launcher and
+# anchor-lib.sh sit next to it.
+here=${0%/*}
+[ "$here" = "$0" ] && here=${0%"$bs"*}
+[ "$here" = "$0" ] && here=.
+. "$here/anchor-lib.sh" || exit 0
+
+field session_id
+session=$value
+case $session in *[!A-Za-z0-9_-]*) session= ;; esac
+field file_path
+file=$value
+[ -n "$file" ] || { field notebook_path; file=$value; }
+
+# The plugin's own data folder (Claude Code's, or the launcher's per-user
+# one), never a shared temporary folder: another user could plant markers
+# there, or links that `: >` would follow.
+anchor_data_dir
+data=$data_dir
+
+seen_marker=
+if [ -n "$session" ] && [ -n "$file" ] && [ -n "$data" ]; then
+  seen="$data/seen"
+  path_key "$file"
+  seen_marker="$seen/$session/$key"
+  [ -f "$seen_marker" ] && exit 0
+fi
+
+records="${CLAUDE_PROJECT_DIR:-$PWD}/.anchor/records"
+[ -d "$records" ] || exit 0
+# Only `scope` lines count, not a body that happens to mention "code:":
+# `scope: [code:...]` (also `"scope": [...]` or `scope : [...]`), a block list (`- code:...`), or an indented line of a
+# flow list split over several lines (`  code:...`, `  'code:...',` or
+# `  area:x, code:...]`). One grep, so one program start. A body line that
+# looks like one of those (a "- code:" bullet, an indented "code:") still
+# wakes ANCHOR, which then finds nothing to say: slower, never wrong.
+grep -rqsE -e "^[\"']?scope[\"']?[[:space:]]*:.*code:" -e "^[[:space:]]*-[[:space:]]*[\"']?code:" \
+  -e "^[[:space:]]+([^[:space:]].*[,[][[:space:]]*)?[\"']?code:" "$records" || exit 0
+
+if [ -n "$seen_marker" ]; then
+  if [ ! -d "$seen/$session" ]; then
+    # Private folders. The subshell (one more process, slow on Windows) only
+    # the first time, for the parents; then `mkdir -m 700` for the session.
+    [ -d "$seen" ] || (umask 077 && mkdir -p "$seen") || exit 0
+    mkdir -m 700 "$seen/$session" 2>/dev/null || [ -d "$seen/$session" ] || exit 0
+    # Forget sessions older than two days (only inside our own folder), at
+    # most once a day: a stamp holds the day of the last pass. Without
+    # `printf %(...)T` (bash 3.2) there is no cheap date, so it prunes each time.
+    today=
+    printf -v today '%(%Y%m%d)T' -1 2>/dev/null || today=
+    last=
+    [ -n "$today" ] && [ -f "$seen/.pruned" ] && read -r last < "$seen/.pruned"
+    if [ -z "$today" ] || [ "$last" != "$today" ]; then
+      find "$seen" -mindepth 1 -maxdepth 1 -type d -mtime +2 -exec rm -rf {} + 2>/dev/null
+      [ -n "$today" ] && printf '%s\n' "$today" > "$seen/.pruned" 2>/dev/null
+    fi
+  fi
+  : > "$seen_marker" 2>/dev/null && export ANCHOR_PRE_EDIT_MARKED=1
+fi
+
+# The fast path, only with an environment folder the launcher would run.
+# `-I`: nothing from the user's project on Python's path.
+plugin_root=${here%/*}
+[ "$plugin_root" = "$here" ] && plugin_root=${here%"$bs"*}
+[ "$plugin_root" = "$here" ] && plugin_root=..
+pinned_ref "$plugin_root"
+if read_marker && [ "$recorded" != uvx ]; then
+  for python in "$recorded/python.exe" "$recorded/python" ''; do
+    [ -n "$python" ] && [ -f "$python" ] && [ -x "$python" ] && break
+  done
+  if [ -n "$python" ]; then
+    # Only 75 (EX_TEMPFAIL) means "nothing written, ask the full path"; an
+    # environment without the fast module (an older pinned commit) also gives
+    # 75. Not 3: a Windows abort() exits with 3. Any
+    # other failure may come after the event was logged: asking the full
+    # path then would log it twice, so this edit just goes without.
+    "$python" -I -c 'import sys
+try:
+    from anchor.adapters.pre_edit_fast import main
+except ImportError:
+    sys.exit(75)
+sys.exit(main())' <<<"$input"
+    status=$?
+    [ "$status" -eq 75 ] || {
+      [ "$status" -eq 0 ] || echo "anchor: the fast pre-edit check failed (exit $status)" >&2
+      exit 0
+    }
+  fi
+fi
+"$here/anchor" hook claude-code pre-tool-use <<<"$input"
+exit 0

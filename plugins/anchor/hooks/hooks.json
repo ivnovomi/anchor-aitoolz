@@ -1,5 +1,5 @@
 {
-  "description": "ANCHOR: inject the project's state at session start and after every compaction.",
+  "description": "ANCHOR: inject the project's state at session start and after every compaction, and what applies to a file before it is edited.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,6 +7,19 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/anchor\" hook claude-code session-start",
+            "shell": "bash",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/anchor-pre-edit\"",
             "shell": "bash",
             "timeout": 60
           }

@@ -15,18 +15,37 @@ from pathlib import Path
 
 from pydantic import JsonValue, ValidationError
 
+from anchor.domain.scope import pattern_problems
 from anchor.domain import lifecycle
 from anchor.domain.event import Event, EventKind
 from anchor.domain.ids import IdKind, RecordId
 from anchor.domain.record import Record, Status, TaskState, expected_kind
 from anchor.index.sqlite_index import RecordIndex
 from anchor.store.event_log import EventLog, content_hash
-from anchor.store.record_store import RecordStore, read_record_text
+from anchor.store.record_store import RecordNotFoundError, RecordStore, read_record_text
 from anchor.store.records import RecordFormatError, describe_validation_error, dump_record, parse_record
 
+# `RecordNotFoundError` vive en el almacén (lo lanza `RecordStore.find`); se
+# reexporta aquí porque el CLI, el servidor MCP y los tests lo importan de aquí.
+__all__ = ["EventNotLoggedError", "RecordNotFoundError", "RecordService", "Session"]
 
-class RecordNotFoundError(LookupError):
-    """No hay ningún archivo con ese id en `.anchor/records/`."""
+
+class EventNotLoggedError(Exception):
+    """El cambio se guardó, pero su evento no se pudo añadir al registro.
+
+    Regla para toda escritura: primero se comprueba que el registro de
+    eventos se puede escribir (`EventLog.check_writable`); si no, falla sin
+    guardar nada y se puede volver a intentar. Si aun así el evento falla
+    después (disco lleno, bloqueo ocupado más de 10 s), el registro ya está
+    guardado: no se deshace (borrar podría perder más) y se dice con su id,
+    para que nadie lo repita a ciegas y cree un duplicado. Es un error (sale
+    con código distinto de 0): el historial está incompleto."""
+
+    def __init__(self, saved: list[RecordId], reason: str) -> None:
+        self.saved = saved
+        self.reason = reason
+        ids = ", ".join(str(record_id) for record_id in saved)
+        super().__init__(f"saved as {ids}, but the event could not be logged: {reason}")
 
 
 @dataclass(frozen=True)
@@ -55,13 +74,15 @@ class RecordService:
     # --- Lectura --------------------------------------------------------------
 
     def get(self, record_id: RecordId) -> Record:
-        return parse_record(read_record_text(self.find_path(record_id)))
+        path = self.find_path(record_id)
+        record = parse_record(read_record_text(path))
+        if record.id != record_id:
+            # Un archivo renombrado a mano: actuar sobre él cambiaría otro registro.
+            raise RecordFormatError([f"{path.name} contains {record.id}, not {record_id}"])
+        return record
 
     def find_path(self, record_id: RecordId) -> Path:
-        matches = sorted(self.store.base.rglob(f"{record_id}.md"))
-        if not matches:
-            raise RecordNotFoundError(f"no record with id {record_id}")
-        return matches[0]
+        return self.store.find(record_id)
 
     # --- Operaciones ----------------------------------------------------------
 
@@ -76,7 +97,19 @@ class RecordService:
         importance: int = 3,
         source: str | None = None,
     ) -> Record:
-        """Crea un registro nuevo en estado `proposed` (FR-204)."""
+        """Crea un registro nuevo en estado `proposed` (FR-204).
+
+        Las entradas `code:` de `scope` se validan aquí, para el CLI y el
+        servidor MCP por igual: un patrón absoluto, fuera del proyecto o con
+        `\\` no se guarda."""
+        if record_type.startswith("checkpoint."):
+            # Un checkpoint es una foto que saca ANCHOR del repositorio y de los
+            # eventos (FR-701), no una opinión que se propone.
+            raise RecordFormatError(["checkpoints are created with `anchor checkpoint` (or anchor_checkpoint), "
+                                     "not proposed"])
+        problems = [problem for entry in scope or [] for problem in pattern_problems(entry)]
+        if problems:
+            raise RecordFormatError([f"scope: {problem}" for problem in problems])
         now = self._now()
         record = self._new_record(
             record_type=record_type, title=title, body=body, status=Status.PROPOSED, now=now,
@@ -198,6 +231,9 @@ class RecordService:
         reason: str | None = None,
         extra: dict[str, JsonValue] | None = None,
     ) -> None:
+        self.events.check_writable()  # antes de cambiar nada (ver EventNotLoggedError)
+        saved: list[RecordId] = []
+        failure: OSError | None = None
         for before, after in changes:
             path = self.store.path_for(after)
             before_text = read_record_text(path) if before is not None and path.exists() else None
@@ -215,10 +251,25 @@ class RecordService:
             event = Event.new(
                 kind=kind, actor=self.session.actor, session=self.session.id, subject=after.id, data=data, now=now
             )
-            self.events.append(event)
+            saved.append(after.id)
+            try:
+                self.events.append(event)
+            except OSError as error:  # se siguen guardando los demás cambios: van juntos
+                failure = failure or error
+        if failure is not None:
+            where = f"{failure.filename}: " if failure.filename else ""
+            raise EventNotLoggedError(saved, f"{where}{failure.strerror or failure}")
         # El índice es una caché: si existe, se mantiene al día (solo lee lo que cambió).
+        # Si otro proceso lo tiene ocupado, no pasa nada: el registro ya está
+        # escrito y la próxima búsqueda lo pondrá al día.
         if self.index.path.exists():
-            self.index.sync()
+            try:
+                self.index.sync()
+            except Exception as error:
+                from anchor.index.sqlite_index import is_busy_error
+
+                if not is_busy_error(error):
+                    raise
 
     def _now(self) -> datetime:
         return self._clock()

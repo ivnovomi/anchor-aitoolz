@@ -151,9 +151,14 @@ def test_a_task_that_does_not_fit_keeps_its_title(project: Path) -> None:
 # --- CLI, evento y JSON ----------------------------------------------------------
 
 
-def test_cli_json_and_delivery_event(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_json_and_delivery_event(
+    project: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     decision = accepted(project, "Escritura atómica", scope=["code:src/anchor/store/**"])
 
+    # Las rutas de FILE son relativas a la carpeta actual (como en cualquier
+    # comando de terminal), así que el comando se ejecuta desde el proyecto.
+    monkeypatch.chdir(project)
     assert main(["context", "src/anchor/store/records.py", "--json", "--project", str(project)]) == 0
     payload = json.loads(capsys.readouterr().out)
 

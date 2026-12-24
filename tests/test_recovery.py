@@ -9,10 +9,12 @@ from pathlib import Path
 import pytest
 from helpers import make_record
 
-from anchor.domain.event import EventKind
+from anchor.domain.event import Event, EventKind
+from anchor.domain.record import Status
 from anchor.interfaces.cli import EXIT_OK, main
 from anchor.recovery.report import checkpoint_content, gather, recover_json, render_recover
 from anchor.services.records import RecordService, Session
+from anchor.store.event_log import EventLog
 from anchor.store.project import init_project
 from anchor.store.record_store import RecordStore
 
@@ -46,6 +48,12 @@ def service(root: Path) -> RecordService:
     return RecordService(root, Session.start("agent:claude-code:test-model"))
 
 
+def human(root: Path) -> RecordService:
+    """Aceptar es cosa del humano: una decisión aceptada por un agente sale
+    aparte, como no confirmada (dec_01MAJFT5ADFHBG1K1D0Y7RW3DR)."""
+    return RecordService(root, Session.start("human:owner"))
+
+
 def test_recover_without_git_or_checkpoint(project: Path) -> None:
     text = render_recover(gather(project), NOW)
 
@@ -57,7 +65,7 @@ def test_recover_without_git_or_checkpoint(project: Path) -> None:
 def test_recover_shows_what_rules(project: Path) -> None:
     svc = service(project)
     decision = svc.propose(record_type="memory.decision", title="Usar uv", importance=5)
-    svc.accept(decision.id)
+    human(project).accept(decision.id)
     svc.propose(record_type="memory.decision", title="Usar Rust")
     svc.propose(record_type="task.item", title="Escribir el README")
 
@@ -160,3 +168,164 @@ def test_cli_checkpoint_and_recover(repo: Path, capsys: pytest.CaptureFixture[st
     assert main(["log", "--json", *where]) == EXIT_OK
     assert json.loads(capsys.readouterr().out)[-1]["kind"] == "checkpoint.created"
     assert recover_json(gather(repo), NOW)["integrity"] == {"errors": 0, "warnings": 0}
+
+
+# --- en vigor sin aceptación humana (dec_01MAJFT5ADFHBG1K1D0Y7RW3DR) -------------
+
+
+def _section_lines(text: str, title: str) -> list[str]:
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(title))
+    end = next((i for i in range(start + 1, len(lines)) if not lines[i].startswith("  ")), len(lines))
+    return lines[start:end]
+
+
+def test_agent_accepted_decision_is_listed_apart(project: Path) -> None:
+    agent = service(project)
+    by_human = agent.propose(record_type="memory.decision", title="Usar uv", importance=5)
+    human(project).accept(by_human.id)
+    by_agent = agent.propose(record_type="memory.decision", title="Usar Rust", importance=4)
+    agent.accept(by_agent.id)
+    rule = agent.propose(record_type="policy.constraint", title="Sin red en los tests")
+    agent.accept(rule.id)
+
+    state = gather(project)
+    text = render_recover(state, NOW)
+
+    assert [u.record.title for u in state.unconfirmed] == ["Usar Rust", "Sin red en los tests"]
+    assert [r.title for r in state.confirmed_decisions] == ["Usar uv"]
+    assert state.confirmed_constraints == []
+    # Fuera de "Decisions in force": ahí solo lo que aceptó un humano.
+    in_force = _section_lines(text, "Decisions in force")
+    assert in_force[0] == "Decisions in force (1)" and not any("Usar Rust" in line for line in in_force)
+    assert "Constraints in force" not in text
+    apart = _section_lines(text, "In force without a human acceptance")
+    assert apart[0] == "In force without a human acceptance (2)"
+    assert any("NOT confirmed by the user" in line and "ask the user" in line for line in apart)
+    assert any(str(by_agent.id) in line and "accepted by agent:claude-code:test-model" in line for line in apart)
+    assert any(str(rule.id) in line and "[constraint" in line for line in apart)
+
+
+def test_human_accepted_decision_is_unchanged(project: Path) -> None:
+    decision = service(project).propose(record_type="memory.decision", title="Usar uv")
+    human(project).accept(decision.id)
+
+    state = gather(project)
+    text = render_recover(state, NOW)
+
+    assert state.unconfirmed == []
+    assert "Decisions in force (1)" in text and "without a human acceptance" not in text
+    assert recover_json(state, NOW)["unconfirmed"] == []
+
+
+def test_hand_written_active_decision_is_listed_once(project: Path) -> None:
+    record = make_record("memory.decision", title="Escrita a mano", status="active")
+    RecordStore(project).save(record)
+
+    state = gather(project)
+    text = render_recover(state, NOW)
+
+    assert [(u.record.id, u.activated_by) for u in state.unconfirmed] == [(record.id, None)]
+    assert "no acceptance recorded" in state.unconfirmed[0].why
+    assert "changed outside ANCHOR" in state.unconfirmed[0].why
+    # Sale entre las no confirmadas, no otra vez entre los cambios de fuera.
+    assert text.count(str(record.id)) == 1
+    assert "records changed outside ANCHOR" not in text
+    # En JSON se mantiene la lista completa de cambios (no se rompe la clave).
+    data = recover_json(state, NOW)
+    assert [c["id"] for c in data["external_changes"]] == [str(record.id)]
+    assert data["unconfirmed"][0]["activated_by"] is None and data["unconfirmed"][0]["changed_outside"] is True
+
+
+def test_proposed_by_hand_flipped_to_active_counts_as_unconfirmed(project: Path) -> None:
+    """Propuesta por ANCHOR, pero puesta en `active` editando el archivo."""
+    record = service(project).propose(record_type="memory.decision", title="Me acepto sola")
+    store = RecordStore(project)
+    store.save(record.model_copy(update={"status": Status.ACTIVE}))
+
+    state = gather(project)
+
+    assert [u.record.id for u in state.unconfirmed] == [record.id]
+    assert state.unconfirmed[0].activated_by is None
+
+
+def test_supersede_chains(project: Path) -> None:
+    agent, owner = service(project), human(project)
+    first = agent.propose(record_type="memory.decision", title="v1")
+    owner.accept(first.id)
+    # El agente sustituye una decisión del humano por una nueva suya: la nueva no está confirmada.
+    second = agent.propose(record_type="memory.decision", title="v2")
+    agent.supersede(first.id, second.id)
+    state = gather(project)
+    assert [u.record.title for u in state.unconfirmed] == ["v2"]
+    assert "accepted by agent:claude-code:test-model" in state.unconfirmed[0].why
+
+    # El humano la sustituye por otra: la cadena vuelve a estar confirmada.
+    third = agent.propose(record_type="memory.decision", title="v3")
+    owner.supersede(second.id, third.id)
+    state = gather(project)
+    assert state.unconfirmed == [] and [r.title for r in state.confirmed_decisions] == ["v3"]
+
+    # Sustituir con una ya aceptada por el humano no cambia quién la puso en vigor.
+    fourth = agent.propose(record_type="memory.decision", title="v4")
+    owner.accept(fourth.id)
+    agent.supersede(third.id, fourth.id)
+    state = gather(project)
+    assert state.unconfirmed == [] and [r.title for r in state.confirmed_decisions] == ["v4"]
+
+
+def test_recover_json_adds_unconfirmed_without_breaking_keys(project: Path) -> None:
+    agent = service(project)
+    mine = agent.propose(record_type="memory.decision", title="Usar uv")
+    human(project).accept(mine.id)
+    theirs = agent.propose(record_type="memory.decision", title="Usar Rust")
+    agent.accept(theirs.id)
+
+    data = recover_json(gather(project), NOW)
+
+    assert {"schema", "git", "checkpoint", "commits", "external_changes", "constraints", "decisions",
+            "tasks", "proposals", "integrity", "unconfirmed"} <= set(data)
+    # "decisions" sigue con todas las activas, ahora con "human_accepted".
+    assert {d["id"]: d["human_accepted"] for d in data["decisions"]} == {str(mine.id): True, str(theirs.id): False}
+    assert data["unconfirmed"] == [{
+        "id": str(theirs.id), "type": "memory.decision", "title": "Usar Rust",
+        "activated_by": "agent:claude-code:test-model", "changed_outside": False,
+        "why": "accepted by agent:claude-code:test-model, not by a human",
+    }]
+    json.dumps(data)
+
+
+def test_activators_for_matches_the_full_reading(project: Path) -> None:
+    """El atajo del hook (solo unos ids, sin leer todo con pydantic) da lo mismo."""
+    from anchor.recovery.confirmation import activators, activators_for
+    from anchor.store.event_log import EventLog
+
+    agent, owner = service(project), human(project)
+    records = []
+    for n, who in enumerate((agent, owner, agent)):
+        record = agent.propose(record_type="memory.decision", title=f"d{n}")
+        who.accept(record.id)
+        records.append(record)
+    newer = agent.propose(record_type="memory.decision", title="d3")
+    agent.supersede(records[1].id, newer.id)
+    ids = [str(r.id) for r in (*records, newer)]
+
+    full = activators(EventLog(project).read_all()[0])
+    assert activators_for(project, ids) == {i: full[i] for i in ids}
+    assert activators_for(project, []) == {}
+
+
+def test_events_from_the_future_are_not_recent_activity(project: Path) -> None:
+    """Un reloj mal puesto o una línea a mano con fecha futura (doctor ya la
+    señala) no cuenta en "Since the last checkpoint"."""
+    from anchor.domain.ids import IdKind, RecordId
+
+    log = EventLog(project)
+    session = RecordId.new(IdKind.SESSION)
+    for ts in (NOW - timedelta(hours=1), NOW + timedelta(minutes=4), NOW + timedelta(days=30)):
+        log.append(Event.new(kind=EventKind.SESSION_STARTED, actor="human:owner", session=session, now=ts))
+
+    state = gather(project, NOW)
+
+    assert len(state.events_since) == 2  # la de hace una hora y la de dentro de 4 minutos
+    assert "2 ANCHOR events" in render_recover(state, NOW)

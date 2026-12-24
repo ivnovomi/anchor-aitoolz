@@ -15,6 +15,7 @@ from pathlib import Path
 from anchor.domain.event import Event
 from anchor.store.event_log import content_hash
 from anchor.store.record_store import LoadedFile, read_record_text
+from anchor.store.records import RecordFormatError
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,20 @@ def external_changes(files: list[LoadedFile], events: list[Event]) -> list[Exter
         record_id = str(item.record.id)
         if record_id not in last_hash:
             changes.append(ExternalChange(item.path, record_id, "created"))
-        elif content_hash(read_record_text(item.path)) != last_hash[record_id]:
+        elif _current_hash(item) != last_hash[record_id]:
             changes.append(ExternalChange(item.path, record_id, "edited"))
     return changes
+
+
+def _current_hash(item: LoadedFile) -> str | None:
+    """Hash del archivo tal como se leyó. Si el almacén ya lo calculó al leerlo
+    (`LoadedFile.content_hash`), no se vuelve a abrir el archivo: con cientos de
+    registros, la segunda lectura se nota. Si desapareció o no se puede leer
+    entre medias, cuenta como cambiado (`None` no coincide con ningún hash)."""
+    known = getattr(item, "content_hash", None)
+    if isinstance(known, str):
+        return known
+    try:
+        return content_hash(read_record_text(item.path))
+    except RecordFormatError:
+        return None

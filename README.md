@@ -86,7 +86,7 @@ and can always be rebuilt: if they disagree, the files win.
 |---|---|
 | 🏠 **Local-first** | No cloud, no account, no telemetry. It works offline. |
 | 📄 **Plain text** | Markdown and JSONL in Git. No lock-in, no opaque database. |
-| 🧭 **Human in charge** | Agents *propose*. Humans *accept*. Nothing an agent writes becomes a decision on its own. |
+| 🧭 **Human in charge** | Agents *propose*. Humans *accept*. ANCHOR's agent tools (MCP) cannot accept, reject or close anything. This is a working rule, not a lock: an agent with an unrestricted shell can still run `anchor accept` or edit the files, so ANCHOR records who did what and flags anything accepted by an agent or changed outside ANCHOR. That flag is a best-effort signal, not proof: events are plain text lines in `.anchor/events/`, so anyone who can write to the repository can add one to make an acceptance look like a human's (`anchor doctor` warns about lines that look hand-written). Review changes to `.anchor/` in Git for that. |
 | 🪦 **Nothing is deleted** | Decisions are *superseded*, never erased. The "why" survives. |
 | 🔍 **Traceable** | Every change is an event: who, when, which session, why, and SHA-256 hashes before and after. |
 | 🤝 **Vendor-agnostic** | Built for Claude Code and Codex, open to any agent. |
@@ -172,7 +172,7 @@ flowchart LR
 | ✅ | **Recovery** | `anchor recover` and `anchor checkpoint`: a briefing at every session start, with what happened, what is half done and which decisions rule |
 | 🔨 | **Claude Code plugin** (alpha) | Install once, run `/anchor:start`. The briefing is injected automatically at session start and after every compaction. See [`plugins/anchor`](plugins/anchor/) |
 | 🔨 | **Context engine** | `anchor context <file>` and the MCP tool `anchor_context`: only the decisions and constraints that apply to the files at hand, with citations, within a token budget. Graph traversal and automatic injection before edits come next |
-| 🔨 | **MCP server** | `anchor mcp` over stdio: recover, query, show, propose and checkpoint as agent tools. Accepting stays human |
+| 🔨 | **MCP server** | `anchor mcp` over stdio: recover, query, show, propose and checkpoint as agent tools. Accepting stays human: the MCP tools cannot accept, reject or close |
 | 🔜 | **Codex** | The same experience in Codex |
 | 🔜 | **Guardian** | File protection levels (L0–L4) with an honest report of what is really enforced |
 

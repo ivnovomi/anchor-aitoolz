@@ -14,6 +14,7 @@ Comandos:
     anchor recover [--json]           informe para empezar una sesión
     anchor checkpoint [--summary T]   punto de control al acabar una sesión
     anchor hook claude-code session-start   hook de Claude Code (stdin JSON → stdout JSON)
+    anchor hook claude-code pre-tool-use    lo que aplica a un archivo antes de editarlo
     anchor mcp                        servidor MCP por stdio (lo lanza el agente)
 
 Los comandos que trabajan sobre un proyecto lo buscan desde la carpeta actual
@@ -38,22 +39,18 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from anchor import __version__
-from anchor.domain.record import Record
-from anchor.domain.event import EventKind
+from typing import TYPE_CHECKING
+
+# Arriba solo lo que necesita cualquier comando (el modelo de registro lo usan
+# todos, también los hooks). El resto se importa dentro de cada comando: los
+# hooks de Claude Code arrancan el CLI a menudo y cada módulo cuenta.
 from anchor.domain.ids import InvalidIdError, RecordId
-from anchor.domain.lifecycle import TransitionError
-from anchor.domain.integrity import Issue, Severity
-from anchor.domain.record import ACTOR_PATTERN, Status, TaskState
-from anchor.index.sqlite_index import RecordIndex
-from anchor.recovery.report import DEFAULT_MAX_CHARS, checkpoint_content, gather, needs_review, recover_json, render_recover
-from anchor.services.records import RecordNotFoundError, RecordService, Session
-from anchor.store.doctor import Finding, run_doctor
-from anchor.store.event_log import EventLog
-from anchor.store.files import write_text_atomic
+from anchor.domain.record import ACTOR_PATTERN, Record, Status, TaskState
+from anchor.interfaces.presenters import render_record
 from anchor.store.project import ProjectError, find_project_root, init_project, load_config
-from anchor.store.record_store import RecordStore, read_record_text
-from anchor.store.records import RecordFormatError, dump_record, parse_record
+
+if TYPE_CHECKING:
+    from anchor.services.records import RecordService
 
 EXIT_OK = 0
 EXIT_INVALID = 1
@@ -72,12 +69,50 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         parser.print_usage(sys.stderr)
         return EXIT_USAGE
-    return args.handler(args)
+    try:
+        return args.handler(args)
+    except Exception as error:
+        # Otro proceso tiene el índice más de lo que se espera (`busy_timeout`):
+        # un aviso corto, no una traza. Si sqlite3 no se ha cargado, no puede ser eso.
+        if "sqlite3" in sys.modules:
+            from anchor.index.sqlite_index import INDEX_BUSY_MESSAGE, is_busy_error
+
+            if is_busy_error(error):
+                print(f"anchor: {INDEX_BUSY_MESSAGE}", file=sys.stderr)
+                return EXIT_INVALID
+        raise
+
+
+class _VersionAction(argparse.Action):
+    """Como `action="version"`, pero la versión se lee al pedirla: leer los
+    metadatos del paquete cuesta milisegundos que los demás comandos no pagan."""
+
+    def __init__(self, option_strings: list[str], dest: str = argparse.SUPPRESS,
+                 default: str = argparse.SUPPRESS, help: str = "show program's version number and exit") -> None:
+        super().__init__(option_strings=option_strings, dest=dest, default=default, nargs=0, help=help)
+
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace,
+                 values: object, option_string: str | None = None) -> None:
+        from anchor import __version__
+
+        print(f"anchor {__version__}")
+        parser.exit()
+
+
+def _positive_int(text: str) -> int:
+    """Entero mayor que cero. Un límite negativo o cero no desactiva nada: es un error de uso."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {text!r}") from None
+    if value <= 0:
+        raise argparse.ArgumentTypeError(f"must be greater than 0, not {value}")
+    return value
 
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="anchor", description="ANCHOR: continuidad de proyectos.")
-    parser.add_argument("--version", action="version", version=f"anchor {__version__}")
+    parser.add_argument("--version", action=_VersionAction)
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     init = commands.add_parser("init", help="create .anchor/ in a project folder")
@@ -154,7 +189,8 @@ def _build_parser() -> argparse.ArgumentParser:
         action.set_defaults(handler=_cmd_index, action=name)
 
     recover = commands.add_parser("recover", parents=[in_project], help="session-start briefing")
-    recover.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS, help="size limit of the text report")
+    # Sin valor, el límite por omisión del informe (DEFAULT_MAX_CHARS), que se lee al usarlo.
+    recover.add_argument("--max-chars", type=_positive_int, default=None, help="size limit of the text report")
     recover.add_argument("--json", action="store_true", help="machine-readable output")
     recover.set_defaults(handler=_cmd_recover)
 
@@ -174,7 +210,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     hook = commands.add_parser("hook", help="entry point for agent hooks (reads JSON on stdin)")
     hook.add_argument("agent", choices=["claude-code"])
-    hook.add_argument("event", choices=["session-start"])
+    hook.add_argument("event", choices=["session-start", "pre-tool-use"])
     hook.set_defaults(handler=_cmd_hook)
 
     mcp = commands.add_parser("mcp", help="run the MCP server on stdio (started by the agent)")
@@ -234,6 +270,10 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         print(f"anchor: {error}", file=sys.stderr)
         return EXIT_INVALID
 
+    from anchor.domain.integrity import Issue, Severity
+    from anchor.index.sqlite_index import RecordIndex
+    from anchor.store.doctor import Finding, run_doctor
+
     report = run_doctor(root)
     index_status = RecordIndex(root).status()
     if index_status.exists and not index_status.fresh:
@@ -268,7 +308,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     else:
         print(f"project  {root.as_posix()}")
         print(f"records  {report.files} files, {report.valid} valid\n")
-        def subject_of(finding: Finding) -> str:
+        def subject_of(finding: "Finding") -> str:
             return where(finding.path) or str(finding.issue.record or "")
 
         last_subject = None
@@ -306,7 +346,9 @@ def _project_root(args: argparse.Namespace) -> Path:
     return root
 
 
-def _service(args: argparse.Namespace) -> RecordService:
+def _service(args: argparse.Namespace) -> "RecordService":
+    from anchor.services.records import RecordService, Session
+
     actor = args.actor or os.environ.get("ANCHOR_ACTOR") or "human:owner"
     if not re.fullmatch(ACTOR_PATTERN, actor):
         raise _UsageError(f"invalid actor {actor!r}: use human:<alias> or agent:<adapter>:<model>")
@@ -324,8 +366,17 @@ def _parse_id(text: str) -> RecordId:
         raise _UsageError(str(error)) from None
 
 
+def _os_reason(error: OSError) -> str:
+    where = f"{error.filename}: " if error.filename else ""
+    return f"{where}{error.strerror or error}"
+
+
 def _run(action: Callable[[], int]) -> int:
     """Ejecuta un comando traduciendo los errores esperados a mensajes y códigos."""
+    from anchor.domain.lifecycle import TransitionError
+    from anchor.services.records import EventNotLoggedError, RecordNotFoundError
+    from anchor.store.records import RecordFormatError
+
     try:
         return action()
     except _UsageError as error:
@@ -337,8 +388,11 @@ def _run(action: Callable[[], int]) -> int:
     except RecordFormatError as error:
         print(f"anchor: {error}", file=sys.stderr)
         return EXIT_INVALID
+    except EventNotLoggedError as error:
+        print(f"anchor: {error}", file=sys.stderr)
+        return EXIT_INVALID
     except OSError as error:
-        print(f"anchor: {error.filename}: {error.strerror}", file=sys.stderr)
+        print(f"anchor: {_os_reason(error)}", file=sys.stderr)
         return EXIT_USAGE
 
 
@@ -401,6 +455,9 @@ def _cmd_supersede(args: argparse.Namespace) -> int:
 
 def _cmd_list(args: argparse.Namespace) -> int:
     def action() -> int:
+        from anchor.recovery.report import needs_review
+        from anchor.store.record_store import RecordStore
+
         root = _project_root(args)
         records = [item.record for item in RecordStore(root).load_all() if item.record is not None]
         if args.review:
@@ -430,6 +487,8 @@ def _cmd_list(args: argparse.Namespace) -> int:
 
 def _cmd_log(args: argparse.Namespace) -> int:
     def action() -> int:
+        from anchor.store.event_log import EventLog
+
         events, bad = EventLog(_project_root(args)).read_all()
         shown = events[-args.limit :] if args.limit > 0 else events
         if args.json:
@@ -447,13 +506,15 @@ def _cmd_log(args: argparse.Namespace) -> int:
 
 
 def _cmd_query(args: argparse.Namespace) -> int:
+    from anchor.index.sqlite_index import LIVE_STATUSES, RecordIndex
+
     def action() -> int:
         index = RecordIndex(_project_root(args))
         index.sync()  # el índice es una caché: se pone al día antes de buscar
         if args.status:
             statuses: tuple[str, ...] | None = (args.status,)
         else:
-            statuses = None if args.all else ("proposed", "active")
+            statuses = None if args.all else tuple(LIVE_STATUSES)
         result = index.search(" ".join(args.text), statuses=statuses, record_type=args.record_type, limit=args.limit)
         hits = result.hits
         if args.json:
@@ -479,6 +540,8 @@ def _cmd_query(args: argparse.Namespace) -> int:
 
 
 def _cmd_index(args: argparse.Namespace) -> int:
+    from anchor.index.sqlite_index import RecordIndex
+
     def action() -> int:
         index = RecordIndex(_project_root(args))
         if args.action == "rebuild":
@@ -508,27 +571,37 @@ def _cmd_index(args: argparse.Namespace) -> int:
 
 
 def _cmd_recover(args: argparse.Namespace) -> int:
+    from anchor.recovery.report import DEFAULT_MAX_CHARS, gather, recover_json, render_recover
+
     def action() -> int:
         state = gather(_project_root(args))
         now = datetime.now(UTC)
         if args.json:
             print(json.dumps(recover_json(state, now), indent=2, ensure_ascii=False))
         else:
-            print(render_recover(state, now, max_chars=args.max_chars), end="")
+            max_chars = DEFAULT_MAX_CHARS if args.max_chars is None else args.max_chars
+            print(render_recover(state, now, max_chars=max_chars), end="")
         return EXIT_OK
     return _run(action)
 
 
 def _cmd_context(args: argparse.Namespace) -> int:
     from anchor.context.engine import ContextError, build, delivery_data, render
+    from anchor.domain.event import EventKind
 
     def action() -> int:
         service = _service(args)
         try:
-            package = build(service.store.root, files=args.files, task=args.task, budget=args.budget)
+            # Las rutas relativas son relativas a la carpeta actual, como en
+            # cualquier comando de terminal, no a la raíz del proyecto.
+            files = [str(Path.cwd() / file) for file in args.files]
+            package = build(service.store.root, files=files, task=args.task, budget=args.budget)
         except ContextError as error:
             raise _UsageError(str(error)) from None
-        service.log_event(EventKind.CONTEXT_DELIVERED, delivery_data(package))
+        try:
+            service.log_event(EventKind.CONTEXT_DELIVERED, delivery_data(package))
+        except OSError as error:  # anotar la entrega no puede impedir leer
+            print(f"anchor: warning: could not log the delivery: {_os_reason(error)}", file=sys.stderr)
         if args.json:
             print(json.dumps(package.to_json(), indent=2, ensure_ascii=False))
         else:
@@ -538,6 +611,8 @@ def _cmd_context(args: argparse.Namespace) -> int:
 
 
 def _cmd_checkpoint(args: argparse.Namespace) -> int:
+    from anchor.recovery.report import checkpoint_content, gather
+
     def action() -> int:
         service = _service(args)
         summary = args.summary_file.read_text(encoding="utf-8") if args.summary_file else args.summary
@@ -552,7 +627,7 @@ def _cmd_checkpoint(args: argparse.Namespace) -> int:
 def _cmd_hook(args: argparse.Namespace) -> int:
     from anchor.adapters import claude_code
 
-    return claude_code.run_from_process()
+    return claude_code.run_from_process(args.event)
 
 
 def _cmd_mcp(args: argparse.Namespace) -> int:
@@ -618,6 +693,8 @@ def _collect_files(paths: list[Path]) -> list[Path] | None:
 
 
 def _check_file(path: Path) -> CheckResult:
+    from anchor.store.records import RecordFormatError
+
     try:
         record = _read_record(path)
     except RecordFormatError as error:
@@ -631,6 +708,9 @@ def _check_file(path: Path) -> CheckResult:
 
 def _read_record(path: Path) -> Record:
     """Lee y valida un archivo. Los errores de lectura también son `RecordFormatError`."""
+    from anchor.store.record_store import read_record_text
+    from anchor.store.records import parse_record
+
     return parse_record(read_record_text(path))
 
 
@@ -638,6 +718,10 @@ def _read_record(path: Path) -> Record:
 
 
 def _cmd_fmt(args: argparse.Namespace) -> int:
+    from anchor.store.files import write_text_atomic
+    from anchor.store.record_store import read_record_text
+    from anchor.store.records import RecordFormatError, dump_record, parse_record
+
     files = _collect_files(args.paths)
     if files is None:
         return EXIT_USAGE
@@ -673,27 +757,36 @@ def _cmd_fmt(args: argparse.Namespace) -> int:
 
 
 def _cmd_show(args: argparse.Namespace) -> int:
+    from anchor.store.records import RecordFormatError
+
+    requested: RecordId | None = None
     if not args.path.exists():
         found = _path_for_id(str(args.path), args.project)
         if found is None:
             print(f"anchor: no record file or ID: {args.path.as_posix()}", file=sys.stderr)
             return EXIT_USAGE
-        args.path = found
+        requested, args.path = found
     try:
         record = _read_record(args.path)
     except RecordFormatError as error:
         print(f"anchor: {args.path.as_posix()}: {error}", file=sys.stderr)
         return EXIT_INVALID
+    if requested is not None and record.id != requested:
+        # Pedido por id: un archivo renombrado a mano no se hace pasar por otro registro.
+        print(f"anchor: {args.path.as_posix()} contains {record.id}, not {requested}", file=sys.stderr)
+        return EXIT_INVALID
 
     if args.json:
         print(json.dumps(record.model_dump(mode="json", by_alias=True), indent=2, ensure_ascii=False))
     else:
-        print(_render(record))
+        print(render_record(record))
     return EXIT_OK
 
 
-def _path_for_id(text: str, start: Path) -> Path | None:
-    """Un ID como `dec_01…` → su archivo en `.anchor/records/` (o None)."""
+def _path_for_id(text: str, start: Path) -> tuple[RecordId, Path] | None:
+    """Un ID como `dec_01…` → `(id, archivo)` en `.anchor/records/` (o None)."""
+    from anchor.store.record_store import RecordNotFoundError, RecordStore
+
     try:
         record_id = RecordId.parse(text)
     except InvalidIdError:
@@ -701,30 +794,10 @@ def _path_for_id(text: str, start: Path) -> Path | None:
     root = find_project_root(start)
     if root is None:
         return None
-    return next(iter(sorted(RecordStore(root).base.rglob(f"{record_id}.md"))), None)
-
-
-def _render(record: Record) -> str:
-    """Vista legible de un registro, pensada para una terminal."""
-    fields = [
-        ("type", record.type),
-        ("status", f"{record.status} / {record.verification}"),
-        ("importance", f"{record.importance}/5"),
-        ("confidence", f"{record.confidence:g}"),
-        ("category", record.category or "-"),
-        ("actor", record.provenance.actor),
-        ("source", record.provenance.source or "-"),
-        ("created", f"{record.created_at:%Y-%m-%d %H:%M %Z}"),
-        ("updated", f"{record.updated_at:%Y-%m-%d %H:%M %Z}"),
-        ("scope", ", ".join(record.scope) or "-"),
-        ("links", ", ".join(f"{link.type} -> {link.target}" for link in record.links) or "-"),
-    ]
-    width = max(len(name) for name, _ in fields)
-    lines = [str(record.id), record.title, ""]
-    lines += [f"  {name.ljust(width)}  {value}" for name, value in fields]
-    if record.body.strip():
-        lines += ["", "-" * 60, record.body.rstrip()]
-    return "\n".join(lines)
+    try:
+        return record_id, RecordStore(root).find(record_id)
+    except RecordNotFoundError:
+        return None
 
 
 if __name__ == "__main__":

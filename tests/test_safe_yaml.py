@@ -138,3 +138,38 @@ def test_roundtrip_with_standard_emitter(data: dict) -> None:
     text = yaml.safe_dump(data)
 
     assert load_mapping(text) == data
+
+
+# --- El árbol se arma con una sola pasada, igual que yaml.compose ----------
+
+
+def _shape(node: yaml.Node | None) -> object:
+    """Todo lo que el lector usa de un nodo: clase, valor, estilo y posición."""
+    if node is None:
+        return None
+    marks = (node.start_mark.index, node.end_mark.index)
+    if isinstance(node, yaml.ScalarNode):
+        return ("scalar", node.value, node.style, marks)
+    if isinstance(node, yaml.SequenceNode):
+        return ("seq", [_shape(item) for item in node.value], marks)
+    return ("map", [(_shape(k), _shape(v)) for k, v in node.value], marks)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["", "# nada\n", "---\n", "a: 1\n", RECORD_EXAMPLE, "- a\n- [b, {c: d}]\n", "solo texto\n",
+     "a:\n  b:\n    - x\n    - y: z\n      w: ''\n", "? [a, b]\n: 1\n", "a: |\n  uno\n  dos\n"],
+)
+def test_single_pass_tree_matches_compose(text: str) -> None:
+    from anchor.store.safe_yaml import _check_events, _compose
+
+    assert _shape(_compose(_check_events(text))) == _shape(yaml.compose(text, Loader=yaml.BaseLoader))
+
+
+@given(st.dictionaries(keys, values, max_size=6), st.booleans())
+def test_single_pass_tree_matches_compose_property(data: dict, flow: bool) -> None:
+    from anchor.store.safe_yaml import _check_events, _compose
+
+    text = yaml.safe_dump(data, default_flow_style=flow)
+
+    assert _shape(_compose(_check_events(text))) == _shape(yaml.compose(text, Loader=yaml.BaseLoader))

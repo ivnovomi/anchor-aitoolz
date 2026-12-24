@@ -49,3 +49,9 @@ module-name = "anchor"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--strict-markers", "--strict-config"]
+# Las pruebas con varios procesos a la vez se ejecutan siempre; `-m "not slow"`
+# las salta para una pasada rápida.
+markers = [
+    "slow: multiprocess concurrency tests (run by default; skip with -m 'not slow')",
+    "real_key_location: do not redirect the records-cache key (ANCHOR_CACHE_KEY_DIR) to a temp dir",
+]

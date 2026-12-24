@@ -17,17 +17,11 @@ from pydantic import (
     model_validator,
 )
 
-from anchor.domain.ids import IdKind, RecordId
+from anchor.domain.ids import ACTOR_PATTERN, IdKind, RecordId  # noqa: F401 — ACTOR_PATTERN se reexporta
 
 RECORD_SCHEMA = "anchor.record/1"
 
 _TYPE_PATTERN = r"^[a-z]+(\.[a-z][a-z_]*)+$"
-ACTOR_PATTERN = (
-    r"^(human:[^:\s]+"
-    r"|agent:[^:\s]+:\S+"
-    r"|plugin:[^:\s]+"
-    r"|importer:[^:\s]+)$"
-)
 
 
 def _to_record_id(value: object) -> RecordId:

@@ -64,6 +64,37 @@ def test_user_sees_a_one_line_notice(project: Path) -> None:
     assert payload["systemMessage"] == "⚓ ANCHOR briefing loaded · 1 decisions in force · 0 open tasks"
 
 
+def test_notice_counts_decisions_no_human_accepted(project: Path) -> None:
+    agent = RecordService(project, Session.start("agent:claude-code:test"))
+    record = agent.propose(record_type="memory.decision", title="Me aceptó un agente")
+    agent.accept(record.id)
+
+    payload = json.loads(session_start(hook_input(project), {}, NOW))
+
+    assert payload["systemMessage"] == (
+        "⚓ ANCHOR briefing loaded · 1 decisions in force · 1 in force without a human acceptance · 0 open tasks"
+    )
+    text = payload["hookSpecificOutput"]["additionalContext"]
+    assert "In force without a human acceptance (1)" in text and "NOT confirmed by the user" in text
+
+
+def test_briefing_survives_an_event_log_that_cannot_be_written(project: Path) -> None:
+    """N8: sin poder apuntar el inicio de sesión, el resumen llega entero y
+    una línea dice qué pasó."""
+    lock = anchor_dir(project) / "cache" / "events.lock"
+    if lock.exists():
+        lock.unlink()
+    lock.mkdir(parents=True)
+
+    payload = json.loads(session_start(hook_input(project), {}, NOW))
+
+    text = payload["hookSpecificOutput"]["additionalContext"]
+    assert "Decisions in force (1)" in text and "Usar uv para todo" in text
+    assert "could not prepare" not in text
+    assert payload["systemMessage"].startswith("⚓ ANCHOR briefing loaded · 1 decisions in force")
+    assert "ANCHOR could not write its event log:" in payload["systemMessage"]
+
+
 def test_no_notice_where_anchor_is_not_used(tmp_path: Path) -> None:
     assert "systemMessage" not in json.loads(session_start(hook_input(tmp_path), {}, NOW))
 
@@ -294,6 +325,131 @@ def test_launcher_without_uv_tells_the_agent_instead_of_failing(tmp_path: Path) 
     if shutil.which("uvx", path="/usr/bin:/bin"):
         pytest.skip("uvx is installed system-wide here")
     assert result.returncode == 0 and "needs uv" in result.stdout
+
+
+# --- el lanzador recuerda el entorno de uvx ----------------------------------
+# Estas pruebas también corren en Windows con Git Bash: el PATH solo tiene el
+# uvx falso y la carpeta de las utilidades de `sh` (tr, mkdir, mv...).
+
+REF = (PLUGIN / "cli-version").read_text(encoding="utf-8").strip()
+SOURCE = f"git+https://github.com/ivnovomi/anchor-aitoolz@{REF}"
+FAKE_UVX = """\
+#!/bin/sh
+# uvx falso: apunta cada llamada; con `python -I -c` imprime la carpeta del
+# entorno ($FAKE_ENV) o falla si no hay; si no, repite sus argumentos.
+echo "UV_COMPILE_BYTECODE=${UV_COMPILE_BYTECODE:-} $1 $2 $3 $4 $5" >> "$FAKE_LOG"
+case "$*" in
+  *" python -I -c "*) [ -n "${FAKE_ENV:-}" ] || exit 1; printf '%s' "$FAKE_ENV" ;;
+  *) [ -z "${FAKE_FAIL:-}" ] || exit 1; echo uvx "$@" ;;
+esac
+"""
+
+
+def write_program(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    path.chmod(0o755)
+
+
+@pytest.fixture
+def uv_world(tmp_path: Path):  # type: ignore[no-untyped-def]
+    """Un uvx falso y un entorno falso con su `anchor`; devuelve cómo lanzar."""
+    if SH is None:
+        pytest.skip("needs sh")
+    write_program(tmp_path / "uv" / "uvx", FAKE_UVX)
+    # El entorno tiene que estar dentro de la caché de uv: si no, el lanzador
+    # no se fía de la marca que lo apunta.
+    env_bin = tmp_path / "uvcache" / "archive-v0" / "abc" / "bin"
+    write_program(env_bin / "anchor", '#!/bin/sh\necho env-anchor "$@"\n')
+    tools = Path(SH).parent if os.name == "nt" else None  # Git Bash: tr, mkdir, mv...
+    path = [tmp_path / "uv", *([tools] if tools else [Path("/usr/bin"), Path("/bin")])]
+    if shutil.which("uvx", path=os.pathsep.join(str(p) for p in path[1:])):
+        pytest.skip("uvx is installed system-wide here")
+    marker = tmp_path / "data" / f"cli-ready-{REF}"
+    log = tmp_path / "uvx.log"
+
+    def launch(*args: str, fake_env: Path | None = env_bin, fail: bool = False) -> subprocess.CompletedProcess[str]:
+        env = {**os.environ, "PATH": os.pathsep.join(str(p) for p in path),
+               "CLAUDE_PLUGIN_DATA": (tmp_path / "data").as_posix(), "FAKE_LOG": log.as_posix(),
+               "UV_CACHE_DIR": (tmp_path / "uvcache").as_posix(),
+               "FAKE_ENV": fake_env.as_posix() if fake_env else "", "FAKE_FAIL": "1" if fail else ""}
+        return subprocess.run([SH, str(PLUGIN / "bin" / "anchor"), *args], env=env, capture_output=True,
+                              text=True, check=False)
+
+    def calls() -> list[str]:
+        return [" ".join(line.split()) for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
+
+    return launch, marker, env_bin, calls
+
+
+def test_launcher_first_run_downloads_compiles_and_remembers(uv_world) -> None:  # type: ignore[no-untyped-def]
+    launch, marker, env_bin, calls = uv_world
+
+    result = launch("--version")
+
+    assert result.stdout.strip() == "env-anchor --version"
+    assert marker.read_text(encoding="utf-8") == env_bin.as_posix() + "\n"
+    assert calls() == [
+        f"UV_COMPILE_BYTECODE=1 --from {SOURCE} anchor --version",  # la descarga, ya compilada
+        f"UV_COMPILE_BYTECODE= --offline --from {SOURCE} python -I",  # dónde quedó (y compilarla)
+    ]
+
+
+def test_launcher_later_runs_skip_uvx(uv_world) -> None:  # type: ignore[no-untyped-def]
+    launch, marker, env_bin, calls = uv_world
+    marker.parent.mkdir()
+    marker.write_text(env_bin.as_posix() + "\n", encoding="utf-8", newline="\n")
+
+    result = launch("hook", "claude-code", "session-start")
+
+    assert result.stdout.strip() == "env-anchor hook claude-code session-start"
+    assert calls() == []
+
+
+@pytest.mark.parametrize("content", ["", "/no/such/env/bin\n"], ids=["old-empty-marker", "env-gone"])
+def test_launcher_asks_uvx_again_offline(uv_world, content: str) -> None:  # type: ignore[no-untyped-def]
+    launch, marker, env_bin, calls = uv_world
+    marker.parent.mkdir()
+    marker.write_text(content, encoding="utf-8", newline="\n")
+
+    result = launch("--version")
+
+    assert result.stdout.strip() == "env-anchor --version"
+    assert marker.read_text(encoding="utf-8") == env_bin.as_posix() + "\n"
+    assert calls() == [f"UV_COMPILE_BYTECODE= --offline --from {SOURCE} python -I"]
+
+
+def test_launcher_downloads_again_when_the_cache_lost_it(uv_world) -> None:  # type: ignore[no-untyped-def]
+    launch, marker, _, calls = uv_world
+    marker.parent.mkdir()
+    marker.write_text("/no/such/env/bin\n", encoding="utf-8", newline="\n")
+
+    result = launch("--version", fake_env=None)  # uvx no da la carpeta: queda uvx como antes
+
+    assert result.stdout.strip() == f"uvx --offline --from {SOURCE} anchor --version"
+    assert marker.read_text(encoding="utf-8") == "uvx\n"
+    assert calls()[1] == f"UV_COMPILE_BYTECODE=1 --from {SOURCE} anchor --version"
+    # Con la marca "uvx" no se lanza uvx a ciegas: se le pregunta antes, sin
+    # red, si aún tiene el entorno. Aquí nunca lo tiene, así que vuelve a
+    # descargarlo en vez de acabar en un uvx sin red que falla (QA-B C5).
+    before = len(calls())
+    assert launch("--version", fake_env=None).stdout.strip() == f"uvx --offline --from {SOURCE} anchor --version"
+    assert calls()[before:] == [
+        f"UV_COMPILE_BYTECODE= --offline --from {SOURCE} python -I",
+        f"UV_COMPILE_BYTECODE=1 --from {SOURCE} anchor --version",
+        f"UV_COMPILE_BYTECODE= --offline --from {SOURCE} python -I",
+        f"UV_COMPILE_BYTECODE= --offline --from {SOURCE} anchor --version",
+    ]
+
+
+def test_launcher_hook_never_fails_when_the_download_fails(uv_world) -> None:  # type: ignore[no-untyped-def]
+    launch, marker, _, _ = uv_world
+
+    result = launch("hook", "claude-code", "session-start", fake_env=None, fail=True)
+
+    assert result.returncode == 0
+    assert "could not be downloaded" in result.stdout
+    assert not marker.exists()
 
 
 @pytest.mark.parametrize("skill", sorted(p.name for p in (PLUGIN / "skills").iterdir()))

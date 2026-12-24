@@ -6,11 +6,20 @@ tiempo delante, ordenar los IDs como texto los ordena por fecha de creación.
 """
 
 import re
-import secrets
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+
+# Quién hace algo: `human:<nombre>`, `agent:<herramienta>:<sesión>`,
+# `plugin:<nombre>` o `importer:<nombre>`. Aquí (sin Pydantic) para que lo use
+# la ruta rápida del hook; `anchor.domain.record` lo reexporta.
+ACTOR_PATTERN = (
+    r"^(human:[^:\s]+"
+    r"|agent:[^:\s]+:\S+"
+    r"|plugin:[^:\s]+"
+    r"|importer:[^:\s]+)$"
+)
 
 CROCKFORD_ALPHABET="0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 ULID_LENGTH = 26
@@ -69,6 +78,8 @@ def new_ulid(timestamp_ms: int | None = None, randomness: int | None = None) -> 
     if timestamp_ms is None:
         timestamp_ms = time.time_ns() // 1_000_000
     if randomness is None:
+        import secrets  # aquí: importarlo cuesta milisegundos y quien solo lee no lo usa
+
         randomness = secrets.randbits(RANDOMNESS_BITS)
 
     if not 0 <= timestamp_ms <= MAX_TIMESTAMP_MS:

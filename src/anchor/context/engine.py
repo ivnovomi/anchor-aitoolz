@@ -31,7 +31,6 @@ from pydantic import JsonValue
 from anchor.context.scope import applies_to, code_patterns, is_global, normalize
 from anchor.domain.ids import InvalidIdError, RecordId
 from anchor.domain.record import Record, Status
-from anchor.index.sqlite_index import RecordIndex
 from anchor.store.record_store import RecordStore
 
 DEFAULT_BUDGET = 4000
@@ -144,13 +143,20 @@ def build(
     files: list[str] | None = None,
     task: str | None = None,
     budget: int = DEFAULT_BUDGET,
+    related: bool = True,
 ) -> ContextPackage:
-    """El paquete para tocar `files` y/o hacer `task` (un ID de tarea o un texto)."""
+    """El paquete para tocar `files` y/o hacer `task` (un ID de tarea o un texto).
+
+    Con `related=False` no se busca por texto (sección 5): el hook previo a
+    editar solo quiere lo que el ámbito de los registros dice, y rápido."""
     budget = max(MIN_BUDGET, min(MAX_BUDGET, budget))
     paths = [normalize(path, root) for path in files or []]
     store = RecordStore(root)
     records = [item.record for item in store.load_all() if item.record is not None]
-    location = {str(r.id): store.path_for(r).relative_to(root).as_posix() for r in records}
+    # Lo mismo que `store.path_for(r).relative_to(root)` para cada registro,
+    # pero sin crear y comparar un `Path` por registro (con cientos, se nota).
+    base = store.base.relative_to(root).as_posix()
+    location = {str(r.id): f"{base}/{r.type.split('.', 1)[0]}/{r.id}.md" for r in records}
 
     task_record, query = _resolve_task(task, records)
     if not paths and task_record is None and not query:
@@ -213,8 +219,10 @@ def build(
 
     # 5: relacionados por texto.
     search_text = " ".join(part for part in (query, task_record.title if task_record else None, *_file_words(paths)) if part)
-    if search_text:
+    if related and search_text:
         taken = set(package.included_ids()) | {record_id for record_id, _ in package.excluded}
+        from anchor.index.sqlite_index import RecordIndex  # sqlite3 solo hace falta aquí
+
         by_id = {str(r.id): r for r in records}
         index = RecordIndex(root)
         index.sync()
